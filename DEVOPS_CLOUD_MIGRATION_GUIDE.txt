@@ -1,0 +1,817 @@
+================================================================================
+SECURESHARE — DEVOPS ARCHITECTURE INVENTORY & FREE GLOBAL CLOUD MIGRATION GUIDE
+================================================================================
+Role          : Senior DevOps Engineer & Cloud Solutions Architect
+Project       : SecureShare (Enterprise Cloud-Based Secure File Sharing Platform)
+Document Type : Complete System Documentation & Local-to-Global Free Cloud Runbook
+================================================================================
+
+TABLE OF CONTENTS
+--------------------------------------------------------------------------------
+PART 1: COMPLETE INVENTORY OF WHAT HAS BEEN BUILT IN SECURESHARE
+  1.1  High-Level System Overview & Repository Layout
+  1.2  Backend API Layer (app/main.py, app/api/*)
+  1.3  Core Security, Identity, Secrets & Authorization (app/core/*)
+  1.4  Services Layer: Storage, Validation, Malware Scanning & Sharing (app/services/*)
+  1.5  Database Schema, ORM, CRUD & Alembic Migrations (app/db/*, alembic/*)
+  1.6  Security Middleware, Logging & Rate Limiting (app/middleware/*, app/utils/*)
+  1.7  Frontend Single-Page Application (frontend/*)
+  1.8  Containerization, Infrastructure-as-Code & Security Operations (infra/*, security/*)
+  1.9  DevSecOps CI/CD Pipeline & Automated Testing (tests/*, .github/workflows/*)
+
+PART 2: MIGRATING FROM LOCAL IMPLEMENTATION TO GLOBAL CLOUD (100% FREE RESOURCES)
+  2.1  Local vs. Global Free Cloud Mapping Matrix
+  2.2  Target Global Free Cloud Architecture Diagram
+  2.3  Step-by-Step Migration & Configuration of Every Component
+       [A] Global Frontend Hosting (Vercel / Cloudflare Pages / Azure Static Web Apps)
+       [B] Global Edge WAF, SSL/TLS & DDoS Protection (Cloudflare Free)
+       [C] Global Backend Compute (Render Free / Koyeb Free / Azure Container Apps / OCI Always Free)
+       [D] Free Managed Cloud PostgreSQL (Neon / Supabase / Aiven) + Alembic Migration
+       [E] Existing Azure Blob Storage ('secure-files') + Storage CORS + SAS Fix
+       [F] Existing Azure Key Vault + Cloud Authentication (Service Principal / Managed Identity)
+       [G] Malware Scanning (ClamAV) in Free Cloud Environments
+       [H] Identity & SSO (Local Argon2id/JWT + Free Microsoft Entra ID)
+       [I] Free Cloud SIEM, Audit Log Aggregation & Alerting (Replacing Paid Sentinel)
+       [J] Free Automated CI/CD Deployment Pipeline (GitHub Actions + GHCR + Deploy Hooks)
+  2.4  Critical Code-Level Cloud Gotchas & Tuning Notes
+  2.5  Production Cutover Checklist & End-to-End Verification Runbook
+
+
+================================================================================
+PART 1: COMPLETE INVENTORY OF WHAT HAS BEEN BUILT IN SECURESHARE
+================================================================================
+
+1.1 HIGH-LEVEL SYSTEM OVERVIEW & REPOSITORY LAYOUT
+--------------------------------------------------------------------------------
+SecureShare is a full-stack, security-first document upload, management, and
+controlled-sharing platform built around Zero-Trust principles ("never trust,
+always verify"). It supports local offline development (SQLite + local sandbox
+storage + static malware heuristics) as well as full enterprise cloud integration
+(PostgreSQL, Azure Blob Storage, Azure Key Vault, Microsoft Entra ID, ClamAV,
+Microsoft Sentinel KQL rules, Azure Front Door WAF specs, and OWASP ZAP DAST).
+
+Key Repository Structure:
+- app/                        -> FastAPI modular Python backend
+  - app/main.py               -> FastAPI app factory, lifespan, middleware, routers
+  - app/api/                  -> HTTP route modules (auth, upload, files, shares, users)
+  - app/core/                 -> Config, cryptography, Entra OIDC, Key Vault, AuthZ, exceptions
+  - app/db/                   -> SQLAlchemy engine, ORM models, parameterized CRUD
+  - app/services/             -> Blob storage, file validation, virus scan, encryption, shares
+  - app/middleware/           -> JWT context, JSON access logging + headers, rate limiter
+  - app/schemas/              -> Pydantic v2 request/response validation schemas
+  - app/utils/                -> Structured JSON audit logger & format helpers
+- alembic/                    -> Database schema migrations (0001, 0002, 0003)
+- frontend/                   -> React 19 + TypeScript + Vite 8 + Axios SPA
+- infra/                      -> Azure Bicep IaC templates (main.bicep + 4 modules)
+- security/sentinel/          -> Microsoft Sentinel KQL detection rules & ARM template
+- docs/                       -> Architecture, DevSecOps, IaC, WAF, Sentinel, Sharing API docs
+- tests/                      -> Unit, integration, and security attack-simulation tests
+- .github/workflows/          -> DevSecOps CI pipeline (devsecops.yml)
+- Dockerfile                  -> Multi-stage hardened non-root container image
+- docker-compose.yml          -> Local full stack (API + Postgres + Azurite + ClamAV)
+- docker-compose.zap.yml      -> Local DAST stack (API + Postgres + OWASP ZAP)
+- bandit.yaml, .semgrep.yml, .safety-policy.yml -> SAST & SCA scanner configurations
+
+
+1.2 BACKEND API LAYER (app/main.py, app/api/*)
+--------------------------------------------------------------------------------
+Entrypoint & Lifespan (app/main.py):
+- Uses FastAPI with `@asynccontextmanager` `lifespan` hook:
+  1. Initializes structured Python + JSON audit logging (`setup_logging()`).
+  2. Hydrates runtime secrets from Azure Key Vault with `.env` fallback via
+     `init_keyvault_secrets(settings)`.
+  3. Initializes database schema (`init_db()`).
+- OpenAPI / Swagger UI mounted at `/docs`, ReDoc at `/redoc`, schema at `/openapi.json`.
+- Middleware stack registered in LIFO order:
+  `RateLimiterMiddleware` -> `RequestLoggingMiddleware` -> `JWTAuthMiddleware` -> `CORSMiddleware`.
+- System Probes:
+  - `GET /`       -> Returns app name, version, environment, online status, docs URL.
+  - `GET /health` -> Returns service health, `keyvault_enabled`, and `storage_mode`
+                     ("azure" vs "local_fallback") for container healthchecks.
+
+Routers Implemented:
+1. Authentication Router (`app/api/auth.py`, prefix `/api/v1/auth`):
+   - `POST /register`: Validates password complexity, rejects duplicate emails/usernames
+     (HTTP 409), hashes password, creates user, writes `REGISTRATION` audit log.
+   - `POST /login`: Accepts `identifier` (email or username, case-insensitive) or legacy
+     `email` field, verifies password hash, rejects inactive users, returns Access Token
+     (30 min) + Refresh Token (7 days), logs `LOGIN` or `FAILED_LOGIN`.
+   - `POST /logout`: Authenticated endpoint recording `LOGOUT` audit event.
+   - `POST /change-password`: Verifies current password, enforces strength policy on new
+     password, updates hash, logs `PASSWORD_CHANGE` / `PASSWORD_CHANGE_FAILED`.
+   - `POST /refresh`: Validates refresh token (`type == "refresh"`), issues fresh token
+     pair, logs `TOKEN_REFRESH`.
+
+2. Secure File Upload Router (`app/api/upload.py`, mounted at `/upload` AND `/api/v1/upload`):
+   - Streams uploaded `UploadFile` in 1 MB chunks, enforcing hard 25 MB limit
+     (`MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024`) before loading excessive bytes into RAM.
+   - Runs `validate_and_prepare_file()` (filename sanitization, extension check, magic
+     byte verification, UUID v4 blob key generation).
+   - Runs `virus_scanner.assert_clean()` (EICAR + binary header heuristics + ClamAV).
+   - Computes cryptographic SHA-256 hash (`calculate_sha256()`).
+   - Uploads binary to Azure Blob Storage container `secure-files` with metadata:
+     `original_filename`, `uploaded_by`, `upload_time`.
+   - Stores metadata row in PostgreSQL `files` table and writes `FILE_UPLOAD` audit event.
+
+3. File Management Router (`app/api/files.py`, prefix `/api/v1/files`):
+   - `GET ""`: Paginated list of files owned by the authenticated user.
+   - `GET "/{file_id}"`: Enforces ownership (`authz.get_owned_file`), generates a
+     short-lived (15-min) Azure Blob SAS URL (`blob_service.generate_download_url`),
+     returns metadata + `download_url`, logs `FILE_METADATA_ACCESSED`.
+   - `GET "/download/{blob_name}"`: Streams file bytes directly when using local fallback
+     or proxy stream; verifies access via `authz.verify_document_download_access` (allows
+     either owner OR active/recently-reserved share recipient), sets
+     `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+   - `DELETE "/{file_id}"`: Verifies ownership, deletes blob from Azure/local storage and
+     removes DB record (cascading associated shares), logs `FILE_DELETION`.
+
+4. Sharing & Download Gatekeeper Routers (`app/api/shares.py`, prefixes `/api/v1/shares`
+   and `/api/v1/documents`):
+   - `POST /api/v1/shares`: Ownership-checked creation of a recipient-bound, time-limited,
+     download-quota-limited share grant. Generates 256-bit token via
+     `secrets.token_urlsafe(32)`, stores ONLY its SHA-256 `token_hash` and `token_prefix`,
+     and returns the raw token exactly once to the creator.
+   - `GET /api/v1/shares`: Lists shares created by or covering files owned by the caller
+     (never exposes token material).
+   - `GET /api/v1/shares/shared-with-me` & `GET /api/v1/documents/shared-with-me`:
+     Lists active, unexpired, quota-available shares addressed to the authenticated user.
+   - `POST /api/v1/shares/shared-with-me/{share_id}/download` &
+     `POST /api/v1/documents/shared-with-me/{share_id}/download`:
+     Direct dashboard download for authenticated recipients.
+   - `POST/PATCH /api/v1/shares/{share_id}/revoke` &
+     `POST/PATCH /api/v1/documents/shares/{share_id}/revoke`:
+     Immediate soft revocation (`status = REVOKED`, `revoked_by`, `revoked_at`).
+   - `POST /api/v1/shares/download`: Gatekeeper endpoint accepting `{ "token": "..." }`
+     in JSON body (keeping secrets out of URL logs). Evaluates 4 policy gates atomically:
+     (1) `status == ACTIVE`, (2) `now < expires_at`, (3) `download_count < max_downloads`,
+     (4) caller matches recipient by `recipient_user_id` or `recipient_email`. Issues
+     short-lived SAS URL (`SHARE_SAS_EXPIRY_MINUTES = 5`), with compensating rollback
+     (`_release_reservation`) if SAS generation fails. Denials always return generic 404
+     to prevent token enumeration while writing exact failure reason to `audit_logs`.
+
+5. Users & RBAC Router (`app/api/users.py`, prefix `/api/v1/users`):
+   - `GET /me`: Current user profile.
+   - `PATCH /me`: Updates `name` only (`email` is strictly immutable).
+   - `GET /me/audit-logs`: Paginated security audit log history for current user.
+   - `GET /{user_id}`: Restricted to self or `admin` role.
+   - `PATCH /{user_id}/role`: Admin-only role assignment (`admin` or `user`), audited via
+     `ROLE_CHANGE` or `PERMISSION_DENIED`.
+
+
+1.3 CORE SECURITY, IDENTITY, SECRETS & AUTHORIZATION (app/core/*)
+--------------------------------------------------------------------------------
+- `app/core/config.py` (`Settings`, Pydantic v2 `BaseSettings`):
+  - Loads `.env` and OS environment variables (12-factor pattern).
+  - Supports `DATABASE_URL` or component variables (`POSTGRES_SERVER`, `POSTGRES_PORT`,
+    `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_SSLMODE`).
+  - URL-encodes DB credentials via `urllib.parse.quote_plus`.
+  - Configures `AUTH_MODE` (`"local"`, `"entra"`, `"both"`), Entra ID JWKS/issuer URIs,
+    Key Vault flags, Storage container/account/connection string, CORS origins, rate
+    limits, and ClamAV host/port.
+
+- `app/core/security.py`:
+  - Password hashing upgraded to **Argon2id** (`argon2.PasswordHasher` with RFC 9106
+    parameters: `time_cost=3`, `memory_cost=65536` [64 MiB], `parallelism=4`,
+    `hash_len=32`, `salt_len=16`), with legacy **bcrypt** (`$2b$`/`$2a$`) verification
+    fallback for backwards compatibility.
+  - Password complexity regex: 8-72 chars, uppercase, lowercase, digit, special char.
+  - HS256 JWT generation/verification (`PyJWT`) with `sub`, `type` (`access`/`refresh`),
+    `iat`, `exp`, and `jti` (UUID v4) claims.
+
+- `app/core/entra.py`:
+  - Microsoft Entra ID (Azure AD) OIDC RS256 token verification (`verify_entra_token`).
+  - Thread-safe `JWKSProvider` caching signing keys from Microsoft's discovery JWKS URI
+    with TTL (`86400s`) and refresh cooldown (`300s`) to prevent `kid`-flooding DoS.
+  - Hard-codes `ALLOWED_ALGORITHMS = ["RS256"]` (blocks `alg=none` and HS256 confusion).
+  - Validates `exp`, `iat`, `oid`, `tid`, `aud`, `iss` with `JWT_LEEWAY_SECONDS = 60`.
+  - Uses immutable `oid` claim to auto-provision or link shadow users (`provision_entra_user`).
+
+- `app/core/keyvault.py` (`SecretProvider` / `KeyVaultManager`):
+  - Singleton secret manager connecting to Azure Key Vault via `ClientSecretCredential`
+    (when `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` are set) or
+    `DefaultAzureCredential` (Managed Identity / Azure CLI).
+  - Caches secrets in memory and normalizes names (hyphens in Key Vault <-> underscores
+    in env vars).
+  - Hydrates: `jwt-secret`, `storage-connection-string`, `database-password`,
+    `clamav-host`, `clamav-port`, `clamav-enabled`.
+  - Automatically falls back to `os.getenv()` / `.env` when Key Vault is disabled or
+    unreachable.
+
+- `app/core/authz.py`:
+  - Deny-by-default resource authorization helpers (`verify_document_owner`,
+    `get_owned_file`, `get_owned_share`, `verify_document_download_access`).
+  - Logs `ALERT` audit events on any unauthorized IDOR/BOLA attempt and raises 403.
+
+- `app/core/exceptions.py`:
+  - Custom `AppException` hierarchy mapping cleanly to standardized JSON error envelopes
+    for HTTP 400, 401, 403, 404, 409, 413, 415, 422, 429, and 500.
+
+
+1.4 SERVICES LAYER (app/services/*)
+--------------------------------------------------------------------------------
+- `app/services/validation.py`:
+  - `sanitize_filename()`: Strips null bytes, directory paths (`/` and `\`), `..`
+    traversal sequences, non-safe chars, and caps filename length to 200 chars.
+  - `validate_file_extension()`: Strict allowlist: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.docx`.
+  - `validate_file_size()`: Rejects 0-byte payloads and > 25 MB payloads (HTTP 413).
+  - `validate_content_signature()`: Magic-byte verification (`%PDF-`, PNG `\x89PNG\r\n\x1a\n`,
+    JPEG `\xff\xd8\xff`, DOCX ZIP header `\x50\x4b\x03\x04` + internal `[Content_Types].xml`
+    and `word/` folder check to defeat MIME spoofing and arbitrary ZIP disguising).
+  - `generate_uuid_filename()`: Replaces user filename with `<uuid4><ext>`.
+
+- `app/services/virus_scan.py`:
+  - Checks for EICAR test signature and dangerous executable headers (`MZ`, `\x7fELF`,
+    `#!/`, `<script`).
+  - When `CLAMAV_ENABLED=true`, streams bytes to ClamAV `clamd` daemon over TCP (`zINSTREAM`
+    protocol in 2048-byte chunks).
+
+- `app/services/blob_service.py` (`AzureBlobService`):
+  - Connects via `AZURE_STORAGE_CONNECTION_STRING` or `AZURE_STORAGE_ACCOUNT_NAME` +
+    `DefaultAzureCredential`.
+  - Ensures container `secure-files` exists with `public_access=None` (strictly private).
+  - Uploads blobs with URL-encoded ASCII-safe metadata (`original_filename`, `uploaded_by`,
+    `upload_time`).
+  - Generates read-only time-limited SAS URLs (`generate_blob_sas`).
+  - Falls back to `secure_storage_data/secure-files/` with `.meta.json` sidecar files for
+    offline development.
+
+- `app/services/encryption.py`:
+  - `calculate_sha256()` for upload integrity fingerprinting.
+  - `generate_encryption_key()`, `encrypt_data()`, `decrypt_data()` (AES-256-GCM AEAD)
+    and `secure_compare()` (`hmac.compare_digest`).
+
+- `app/services/share_service.py`:
+  - Orchestrates token generation (`secrets.token_urlsafe(32)`), SHA-256 hashing, share
+    creation, soft revocation, atomic download reservation (`open_share`), and stale
+    share expiration (`expire_stale_shares`).
+
+
+1.5 DATABASE SCHEMA, ORM, CRUD & ALEMBIC MIGRATIONS (app/db/*, alembic/*)
+--------------------------------------------------------------------------------
+Database Connectivity (`app/db/database.py`):
+- Uses SQLAlchemy 2.0 with PostgreSQL connection pooling (`pool_size=10`,
+  `max_overflow=20`, `pool_pre_ping=True`, `pool_recycle=300`).
+- Automatically falls back to local SQLite (`secureshare.db`) with `_ensure_sqlite_schema()`
+  if PostgreSQL is unreachable during standalone local runs.
+
+ORM Tables (`app/db/models.py`):
+1. `users`: `id` (UUID PK), `name`, `email` (unique), `username` (unique, nullable),
+   `password_hash` (nullable for Entra-only users), `entra_oid` (unique), `auth_source`,
+   `role` (`user`/`admin`), `is_active`, `created_at`.
+2. `files`: `id` (UUID PK), `blob_name` (unique UUID filename), `original_name`,
+   `blob_url`, `owner_id` (FK -> `users.id` CASCADE), `upload_time`, `content_type`,
+   `size`, `sha256_hash`.
+3. `shares`: `id` (UUID PK), `file_id` (FK -> `files.id` CASCADE), `created_by`
+   (FK -> `users.id` CASCADE), `recipient_email`, `recipient_user_id` (FK -> `users.id`
+   SET NULL), `token_hash` (unique SHA-256), `token_prefix`, `status` (`ACTIVE`,
+   `REVOKED`, `EXHAUSTED`, `EXPIRED`), `expires_at`, `max_downloads`, `download_count`,
+   `created_at`, `last_downloaded_at`, `revoked_at`, `revoked_by`.
+4. `audit_logs`: `id` (UUID PK), `user_id` (FK -> `users.id` SET NULL), `username`,
+   `action`, `resource`, `timestamp`, `ip_address`, `user_agent`, `request_id`,
+   `status`, `details`.
+
+Parameterized CRUD (`app/db/crud.py`):
+- Uses SQLAlchemy 2.0 `select()`, `update()`, and bound parameters exclusively (no raw
+  string-interpolated SQL).
+- Implements atomic conditional `UPDATE` in `reserve_share_download()` and
+  `reserve_share_download_by_id()` to eliminate check-then-increment race conditions.
+
+Alembic Migrations (`alembic/versions/`):
+- `0001_initial_schema.py`: Creates `users`, `files`, `audit_logs`.
+- `0002_shares_and_entra_identity.py`: Adds `shares` table, Entra ID columns on `users`,
+  and extended audit columns (`username`, `resource`, `user_agent`, `request_id`).
+- `0003_add_username_to_users.py`: Adds `username` column and index to `users`.
+
+
+1.6 SECURITY MIDDLEWARE & LOGGING (app/middleware/*, app/utils/*)
+--------------------------------------------------------------------------------
+- `app/middleware/auth.py`:
+  - `get_current_user` dependency supporting `AUTH_MODE` = `local`, `entra`, or `both`
+    (inspects `alg == RS256` to dispatch Entra tokens vs local HS256 tokens).
+  - `JWTAuthMiddleware` attaches `request.state.user_id` when a valid access token is present.
+- `app/middleware/logging.py` (`RequestLoggingMiddleware`):
+  - Generates/propagates `X-Request-ID`, extracts real client IP via `X-Forwarded-For`,
+    captures `User-Agent`, measures latency, emits structured JSON `ACCESS_LOG` records,
+    and injects OWASP security headers (`X-Content-Type-Options: nosniff`,
+    `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`,
+    `Strict-Transport-Security`, `Referrer-Policy`, `Permissions-Policy`).
+- `app/middleware/rate_limit.py` (`RateLimiterMiddleware`):
+  - In-memory sliding window limiter (60s window): 10 req/min for `/api/v1/auth/login`
+    and `/api/v1/auth/register`; 60 req/min general limit; returns HTTP 429 with
+    `Retry-After` header.
+- `app/utils/logger.py`:
+  - Configures dual formatters: human-readable `stdout` app logs and RFC-compliant JSON
+    `SECURITY_AUDIT` logs (`JSONAuditFormatter`) ready for SIEM ingestion.
+
+
+1.7 FRONTEND SINGLE-PAGE APPLICATION (frontend/*)
+--------------------------------------------------------------------------------
+Built with React 19, TypeScript 6, Vite 8, React Router v7, and Axios:
+- `frontend/src/auth/authConfig.ts`: Reads `import.meta.env.VITE_API_BASE_URL`
+  (defaults to `http://localhost:8000`).
+- `frontend/src/api/apiClient.ts`:
+  - Stores JWT access token in tab-scoped `sessionStorage`.
+  - Guards Bearer token attachment using `isTrustedBackendUrl()` so tokens are never
+    leaked to external URLs (such as Azure SAS URLs).
+  - Normalizes HTTP errors (400, 401, 403, 404, 413, 415, 422, 429, 5xx).
+  - `triggerFileDownload()` handles both authenticated backend stream URLs and direct
+    Azure Blob SAS URLs (`fetch(downloadUrl)` -> Blob -> browser save dialog).
+- Pages & Components:
+  - `LoginPage.tsx` (login + registration), `DashboardPage.tsx`, `SharedFilePage.tsx`
+    (`/share/:token` recipient gatekeeper flow).
+  - `FileTable.tsx`, `UploadModal.tsx`, `ShareModal.tsx`, `SharedByMeTable.tsx`,
+    `SharedWithMeTable.tsx`, `ProfileModal.tsx`, `Navbar.tsx`, `ProtectedRoute.tsx`.
+
+
+1.8 CONTAINERIZATION, INFRASTRUCTURE-AS-CODE & SECURITY OPS
+--------------------------------------------------------------------------------
+- `Dockerfile`: Multi-stage `python:3.12-slim` build; installs `libpq5` + `curl`; creates
+  non-root `appuser` (UID/GID 10001); runs `uvicorn app.main:app --host 0.0.0.0
+  --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips *` with `HEALTHCHECK`.
+- `docker-compose.yml`: Local stack with `api`, `postgres:16-alpine`,
+  `azurite` (Azure Storage emulator), and `clamav/clamav:latest` (`linux/amd64`).
+- `docker-compose.zap.yml`: Local DAST stack running `ghcr.io/zaproxy/zaproxy:stable`
+  (`zap-baseline.py`) against the containerized API.
+- `infra/main.bicep` + `infra/modules/*.bicep`: Reference Azure IaC specs for Storage,
+  Key Vault, PostgreSQL Flexible Server, and App Service (for full paid Azure tier).
+- `security/sentinel/*.kql` + `analytic_rules.json`: 5 KQL detection rules
+  (`failed_login.kql`, `upload_anomaly.kql`, `malware_detection.kql`,
+  `excessive_downloads.kql`, `privilege_escalation.kql`) + ARM deployment template.
+
+
+1.9 DEVSECOPS CI/CD PIPELINE & AUTOMATED TESTING
+--------------------------------------------------------------------------------
+- `.github/workflows/devsecops.yml` triggers on push/PR to `main`, `master`, `develop`:
+  1. `secret_detection`: Gitleaks v2 full-history secret scan.
+  2. `sast_security_scan`: Bandit (`bandit.yaml`, high severity gate) + Semgrep
+     (`.semgrep.yml`, ERROR gate).
+  3. `sca_dependency_scan`: Safety (`.safety-policy.yml`) + `pip-audit`.
+  4. `container_security_scan`: Builds Docker image and scans with Trivy (`CRITICAL` gate).
+  5. `test_and_coverage`: Runs Pytest with `pytest-cov` (`coverage.xml` artifact).
+  6. `security_gate`: Consolidated gate requiring all 5 jobs to pass.
+- `tests/`: Covers functional API flows, Entra ID OIDC verification (`test_entra.py`),
+  share quotas/expiry/revocation (`test_shares.py`, `test_access_revocation.py`), and
+  attack simulations in `tests/security/` (`test_sql_injection.py`, `test_xss.py`,
+  `test_idor.py`, `test_jwt_tampering.py`, `test_malware_upload.py`,
+  `test_large_file_upload.py`, `test_rate_limit.py`, `test_quota_bypass.py`, etc.).
+
+
+================================================================================
+PART 2: MIGRATING FROM LOCAL IMPLEMENTATION TO GLOBAL CLOUD (100% FREE RESOURCES)
+================================================================================
+
+GOAL:
+Move SecureShare off `localhost` / local Docker Compose onto globally reachable,
+HTTPS-encrypted, always-online public cloud infrastructure using **ONLY FREE TIER**
+cloud resources—while preserving **100% of SecureShare's functionality** (React UI,
+FastAPI API, Argon2id/JWT/Entra Auth, PostgreSQL + Alembic, Azure Blob Storage private
+container `secure-files` + SAS links, Azure Key Vault secret injection, malware
+scanning, rate limiting, audit logging, WAF, and CI/CD).
+
+--------------------------------------------------------------------------------
+2.1 LOCAL VS. GLOBAL FREE CLOUD MAPPING MATRIX
+--------------------------------------------------------------------------------
+
+Component              | Local Implementation              | Global Free Cloud Replacement
+-----------------------+-----------------------------------+--------------------------------------
+Frontend SPA           | Vite dev (`localhost:5173`)       | Vercel (Hobby Free) or Cloudflare Pages
+                       |                                   | (Free) or Azure Static Web Apps (Free)
+Edge WAF / DDoS / TLS  | None (localhost HTTP)             | Cloudflare Free Plan (Global Edge CDN,
+                       |                                   | TLS 1.3, Bot & OWASP/Rate WAF rules)
+Backend FastAPI API    | Uvicorn (`localhost:8000`) or     | Option A (PaaS): Render Free / Koyeb Free
+                       | Docker Compose `api` service      | / Azure Container Apps (Free Grant)
+                       |                                   | Option B (Full VM): Oracle Cloud (OCI)
+                       |                                   | Always Free VM (up to 4 ARM OCPUs/24GB RAM)
+PostgreSQL Database    | Local Postgres container or       | Neon.tech (Free: 0.5 GB, SSL Postgres)
+                       | SQLite fallback (`secureshare.db`)| or Supabase (Free: 500 MB) / Aiven Free
+Blob Storage           | Azurite emulator or               | Existing Azure Storage Account (`secure-files`
+                       | `secure_storage_data/`            | private container; pennies/covered by
+                       |                                   | Azure for Students $100 credit)
+Secrets Manager        | `.env` local fallback             | Existing Azure Key Vault (covered by Free/
+                       |                                   | Student tier; Service Principal auth)
+ClamAV Antivirus       | Local `clamav` Docker container   | Option B: Live `clamav` container on OCI
+                       |                                   | Always Free VM (24GB RAM)
+                       |                                   | Option A: Built-in EICAR/header/magic-byte
+                       |                                   | scanner (or OCI remote `clamd` endpoint)
+SIEM & Log Monitoring  | Console stdout / paid Sentinel    | Grafana Cloud Free (Loki 50 GB/mo + alerts)
+                       |                                   | or Better Stack Free / Axiom Free (500 GB/mo)
+Container Registry     | Local Docker daemon               | GitHub Container Registry (`ghcr.io` - Free)
+CI/CD & Security Gate  | GitHub Actions                    | GitHub Actions (Free for public repos /
+                       |                                   | 2,000 mins/mo private) + Deploy Hooks
+
+
+--------------------------------------------------------------------------------
+2.2 TARGET GLOBAL FREE CLOUD ARCHITECTURE DIAGRAM
+--------------------------------------------------------------------------------
+
+                     [ Global Users (Browser / Mobile) ]
+                                      |
+                        HTTPS (TLS 1.3) + Edge WAF
+                                      v
+                 +-----------------------------------------+
+                 |  Cloudflare Free Plan (Global Edge PoP) |
+                 |  - DDoS Mitigation & Bot Fight Mode     |
+                 |  - Custom WAF / Rate Limit Rules        |
+                 +--------------------+--------------------+
+                                      |
+              +-----------------------+-----------------------+
+              |                                               |
+              v                                               v
++---------------------------+                   +---------------------------+
+| Global Frontend (Free)    |                   | Global Backend API (Free) |
+| Vercel / Cloudflare Pages | --HTTPS + JWT---> | Render / Koyeb / Azure    |
+| (React + Vite SPA dist/)  |                   | Container Apps / OCI VM   |
++---------------------------+                   | (Docker: FastAPI+Uvicorn) |
+              |                                 +-------------+-------------+
+              |                                               |
+              | Direct Browser Download                       +---> [Azure Key Vault]
+              | (Short-Lived 5-15 min SAS URL)                |     (Existing Vault via
+              +-----------------------------------+           |      Service Principal or
+                                                  |           |      Managed Identity)
+                                                  v           |
+                                       +--------------------+ |
+                                       | Azure Blob Storage | |
+                                       | ('secure-files'    | |
+                                       |  Private Container)| |
+                                       +--------------------+ |
+                                                              |
+              +-----------------------+-----------------------+
+              |                       |                       |
+              v                       v                       v
++-----------------------+ +-----------------------+ +-----------------------+
+| Free Cloud PostgreSQL | | ClamAV Antivirus      | | Free Cloud SIEM       |
+| Neon / Supabase       | | - OCI Always Free VM  | | Grafana Cloud Loki /  |
+| (TLS sslmode=require) | |   OR Built-in Scanner | | Axiom (JSON Alerts)   |
++-----------------------+ +-----------------------+ +-----------------------+
+
+
+--------------------------------------------------------------------------------
+2.3 STEP-BY-STEP MIGRATION & CONFIGURATION OF EVERY COMPONENT
+--------------------------------------------------------------------------------
+
+[A] GLOBAL FRONTEND HOSTING (Vercel Free / Cloudflare Pages Free / Azure SWA Free)
+--------------------------------------------------------------------------------
+Why: Replaces `npm run dev` on `localhost:5173` with a globally distributed CDN.
+
+1. Recommended Provider: **Vercel (Hobby Free)** or **Cloudflare Pages (Free)**
+   (both have unlimited global bandwidth on static sites, automatic HTTPS, and
+   instant GitHub PR previews; Azure Static Web Apps Free is also an option).
+2. Build Configuration:
+   - Root Directory      : `frontend`
+   - Install Command     : `npm ci`
+   - Build Command       : `npm run build` (runs `tsc -b && vite build`)
+   - Output Directory    : `dist`
+   - Environment Variable: `VITE_API_BASE_URL=https://api.<your-domain-or-paas-url>`
+     (Note: Do NOT add a trailing slash! `frontend/src/auth/authConfig.ts` reads
+     `import.meta.env.VITE_API_BASE_URL`).
+3. CRITICAL — SPA Client-Side Routing Rewrite:
+   Because `frontend/src/App.tsx` uses `<BrowserRouter>` with routes `/login`,
+   `/share/:token`, and `/`, refreshing `/share/<token>` directly on a CDN will return
+   HTTP 404 unless fallback rewrites to `/index.html` are configured:
+   - On Vercel: add `frontend/vercel.json`:
+     { "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+   - On Cloudflare Pages: add `frontend/public/_redirects`:
+     /* /index.html 200
+   - On Azure Static Web Apps: add `frontend/public/staticwebapp.config.json`:
+     { "navigationFallback": { "rewrite": "/index.html" } }
+
+
+[B] GLOBAL EDGE WAF, SSL/TLS & DDOS PROTECTION (Cloudflare Free Plan)
+--------------------------------------------------------------------------------
+Why: Your Azure for Students subscription blocks Azure Front Door WAF. Cloudflare
+Free gives you enterprise-grade global edge security at $0/month.
+
+1. Point your domain (or free subdomain from a registrar/DNS provider; or use
+   Cloudflare Pages + PaaS TLS directly if you don't own a custom domain) to
+   Cloudflare DNS (Orange Cloud Proxied mode ON).
+2. Enable in Cloudflare Dashboard (Free features):
+   - SSL/TLS -> Mode: **Full (Strict)** (ensures encrypted TLS from user ->
+     Cloudflare -> Backend origin).
+   - Security -> Settings -> **Bot Fight Mode**: ON (blocks automated scanners).
+   - Security -> WAF -> Create up to **5 Free Custom WAF Rules**:
+     * Rule 1 (Block Path Traversal & Common Exploits): block requests where URI
+       contains `../` or `<script` or SQLi patterns.
+     * Rule 2 (Auth Brute-Force Protection): use Cloudflare Free Rate Limiting Rule
+       (1 rule free: 10 requests / 10s or 1 min on `/api/v1/auth/login` -> Block).
+     * Rule 3 (Upload Payload Enforcement / Geo-filtering if desired).
+
+
+[C] GLOBAL BACKEND COMPUTE (FastAPI + Docker)
+--------------------------------------------------------------------------------
+You have two free paths depending on whether you want **Zero-Ops Managed PaaS**
+or **Full Docker Compose Parity (including live ClamAV)**:
+
+--- PATH 1 (EASIEST): Free Managed Docker PaaS (Render / Koyeb / Azure Container Apps) ---
+1. **Azure Container Apps (Consumption Plan Free Grant)** — Best if staying in Azure!
+   - Free monthly grant: **180,000 vCPU-seconds + 360,000 GiB-seconds + 2M requests**.
+   - Supports Docker images from `ghcr.io`, automatic HTTPS ingress (`*.azurecontainerapps.io`),
+     custom domains, AND **System-Assigned Managed Identity** (so it connects to your
+     existing Azure Key Vault with zero `AZURE_CLIENT_SECRET`!).
+   - Set `min-replicas: 0` (scales to zero when idle to stay inside free grant;
+     small ~3-5s cold start) or `min-replicas: 1` within Azure for Students $100 credit.
+2. **Render (Free Web Service - Docker)** or **Koyeb (Free Nano Service)**:
+   - Completely free with zero credit card (Render Free sleeps after 15 mins of
+     inactivity and wakes in ~30-50s on request; Koyeb Free Nano stays active or
+     has minimal cold start depending on region).
+   - Connect your GitHub repo, choose **Docker**, point to `./Dockerfile`.
+   - IMPORTANT PORT & WORKER NOTE:
+     * Render injects an environment variable `PORT=10000`. Modify Dockerfile CMD or
+       override Start Command in Render to:
+       `uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --proxy-headers --forwarded-allow-ips *`
+     * Use `--workers 1` on 512 MB RAM free tiers! Why? Argon2id in
+       `app/core/security.py` uses `memory_cost=65536` (64 MB per concurrent password
+       hash). With 2 workers + Python + Azure SDK + SQLAlchemy, 512 MB RAM can OOM.
+       With `--workers 1`, memory stays well under ~220 MB.
+
+--- PATH 2 (ZERO COLD START + LIVE CLAMAV): Oracle Cloud (OCI) Always Free VM ---
+1. Oracle Cloud Free Tier provides **Always Free** Ampere A1 ARM VMs (up to 4 OCPUs
+   and **24 GB RAM** total, plus 200 GB storage and 10 TB/month outbound bandwidth) OR
+   2 Always Free AMD Micro VMs (1 GB RAM each).
+2. With 24 GB RAM on an Always Free VM:
+   - You can run `api` + `clamav/clamav:latest` 24/7 with **ZERO cold starts**!
+   - Put **Caddy** (automatic Let's Encrypt HTTPS reverse proxy) in front of port 8000:
+     Example `Caddyfile`:
+       api.yourdomain.com {
+           reverse_proxy api:8000
+       }
+   - Close ports 8000, 5432, 3310 in OCI Security List / UFW firewall; allow ONLY
+     ports 80 and 443 publicly (or only Cloudflare IPs on 80/443).
+
+
+[D] FREE MANAGED CLOUD POSTGRESQL (Neon / Supabase / Aiven)
+--------------------------------------------------------------------------------
+Why: Cloud containers have ephemeral filesystems. Using local SQLite (`secureshare.db`)
+on Render/Koyeb/Container Apps will lose all users, file records, shares, and audit
+logs on every restart or redeploy!
+
+Recommended Free Managed PostgreSQL Providers:
+1. **Neon (neon.tech) — Free Tier**: 0.5 GB storage, PostgreSQL 16, native TLS
+   (`sslmode=require`), scales to zero cleanly.
+2. **Supabase — Free Tier**: 500 MB PostgreSQL, direct + pooled connections (note:
+   use Direct Connection port 5432 or Session Pooler for Alembic migrations).
+3. **Aiven — Free Tier**: 1 GB PostgreSQL, always-on, SSL enforced.
+
+How to Connect SecureShare (Zero Code Changes Required):
+- `app/core/config.py` supports BOTH `POSTGRES_*` vars and `DATABASE_URL`.
+- **Best Practice with Azure Key Vault (`app/core/keyvault.py`):**
+  Look closely at `app/core/config.py` lines 111-122 and `app/core/keyvault.py` lines
+  152-155:
+  * `keyvault.py` fetches `database-password` from Key Vault and sets `settings.POSTGRES_PASSWORD`.
+  * `config.py` ONLY uses `POSTGRES_PASSWORD` if `DATABASE_URL` is NOT set!
+  * Therefore, in cloud production:
+    - DO NOT set `DATABASE_URL` in environment variables if you want the password
+      hydrated dynamically from Azure Key Vault!
+    - Instead, set:
+      `POSTGRES_SERVER=<your-neon-or-supabase-host>`
+      `POSTGRES_PORT=5432`
+      `POSTGRES_USER=<your-db-user>`
+      `POSTGRES_DB=<your-db-name>`
+      `POSTGRES_SSLMODE=require`
+      And store the password in Azure Key Vault under secret name `database-password`!
+- Running Migrations to Cloud PostgreSQL:
+  From your local terminal (or CI deploy step) with the cloud `POSTGRES_*` env vars:
+  `alembic upgrade head`
+  This applies `0001_initial_schema.py`, `0002_shares_and_entra_identity.py`, and
+  `0003_add_username_to_users.py` cleanly over SSL.
+
+
+[E] EXISTING AZURE BLOB STORAGE ('secure-files') + STORAGE CORS + SAS NOTES
+--------------------------------------------------------------------------------
+You already created your Azure Storage Account and private `secure-files` container.
+
+1. Required Backend Environment Variables:
+   - `AZURE_STORAGE_CONTAINER_NAME=secure-files`
+   - `AZURE_STORAGE_USE_LOCAL_FALLBACK=false`
+   - Store `storage-connection-string` in Azure Key Vault (or set
+     `AZURE_STORAGE_CONNECTION_STRING` in secure platform secrets).
+
+2. CRITICAL — Configure CORS on Your Azure Storage Account:
+   In `frontend/src/api/apiClient.ts` (lines 427-432), when a user downloads a file via
+   an Azure SAS URL, the browser calls `fetch(downloadUrl)` directly against
+   `https://<your-storage-account>.blob.core.windows.net/...`.
+   Azure Blob Storage rejects cross-origin `fetch()` calls by default unless CORS is
+   configured on the Storage Account!
+   - Fix via Azure Portal -> Storage Account -> Settings -> **Resource sharing (CORS)**
+     -> **Blob service**:
+     * Allowed origins : `https://<your-frontend-domain>` (e.g. `https://secureshare.vercel.app`)
+     * Allowed methods : `GET, HEAD, OPTIONS`
+     * Allowed headers : `*`
+     * Exposed headers : `*`
+     * Max age         : `3600`
+   - Or via Azure CLI:
+     az storage cors add --services b --methods GET HEAD OPTIONS \
+       --origins "https://<your-frontend-domain>" \
+       --allowed-headers "*" --exposed-headers "*" --max-age 3600 \
+       --account-name <your-storage-account-name>
+
+3. CRITICAL — Keep `storage-connection-string` for Direct SAS URL Generation:
+   In `app/services/blob_service.py` (lines 139-153), `generate_download_url()` reads
+   `self.blob_service_client.credential.account_key` to call `generate_blob_sas()`.
+   If you initialize `BlobServiceClient` with `DefaultAzureCredential` alone (no
+   connection string), `.credential.account_key` does not exist and it falls back to
+   streaming through `/api/v1/files/download/{blob_name}`. Providing the connection
+   string via Key Vault (`storage-connection-string`) guarantees fast, direct,
+   short-lived SAS downloads straight from Azure Blob Storage!
+
+
+[F] EXISTING AZURE KEY VAULT + CLOUD AUTHENTICATION
+--------------------------------------------------------------------------------
+You already created your Azure Key Vault. Put these secrets inside it:
+- `jwt-secret`                -> 64-char hex key (`python -c "import secrets; print(secrets.token_hex(32))"`)
+- `storage-connection-string` -> Your Azure Storage Account connection string
+- `database-password`         -> Your Neon / Supabase / Cloud PostgreSQL password
+- (Optional) `clamav-enabled` -> `"true"` or `"false"`
+- (Optional) `clamav-host`    -> Host/IP of ClamAV daemon
+- (Optional) `clamav-port`    -> `"3310"`
+
+How the Cloud Backend Authenticates to Azure Key Vault:
+- **If hosted on Render / Koyeb / OCI VM (outside Azure):**
+  There is no Azure Managed Identity or `az login` inside third-party containers.
+  Create a free **Service Principal** in Microsoft Entra ID:
+  1. Azure Portal -> Microsoft Entra ID -> App registrations -> New registration
+     (`secureshare-kv-reader`).
+  2. Certificates & secrets -> New client secret -> copy Value.
+  3. Azure Key Vault -> Access control (IAM) -> Add role assignment ->
+     Role: **Key Vault Secrets User** -> assign to `secureshare-kv-reader`
+     (or add Get/List Secret access policy if vault uses Access Policies).
+  4. Set these 5 env vars on your cloud host:
+     `AZURE_KEYVAULT_ENABLED=true`
+     `AZURE_KEYVAULT_URL=https://<your-kv>.vault.azure.net/`
+     `AZURE_TENANT_ID=<tenant-id>`
+     `AZURE_CLIENT_ID=<app-client-id>`
+     `AZURE_CLIENT_SECRET=<client-secret-value>`
+  (`app/core/keyvault.py` lines 47-57 automatically detect these 3 variables and
+  authenticate via `ClientSecretCredential`!).
+- **If hosted on Azure Container Apps / Azure App Service:**
+  Enable **System-Assigned Managed Identity** on the container app, grant it
+  `Key Vault Secrets User` on the Key Vault, and leave `AZURE_TENANT_ID` /
+  `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET` blank (`DefaultAzureCredential` is used
+  with zero stored credentials!).
+
+
+[G] MALWARE SCANNING (ClamAV) IN FREE CLOUD ENVIRONMENTS
+--------------------------------------------------------------------------------
+`clamav/clamav:latest` needs ~1.2-1.5 GB RAM in memory for virus signature databases.
+- **If using Oracle Cloud Always Free (Ampere ARM 24 GB RAM):**
+  Run `clamav` alongside `api` using `docker-compose.yml` (remove `platform: linux/amd64`
+  if on ARM or use multi-arch/x86 AMD or `mkodockx/docker-clamav` / official multi-arch
+  image) and set `CLAMAV_ENABLED=true`, `CLAMAV_HOST=clamav`, `CLAMAV_PORT=3310`.
+- **If using 512 MB Free PaaS (Render / Koyeb / Azure Container Apps):**
+  Do NOT run `clamd` inside the API container (it will OOM). You have two options:
+  1. Set `CLAMAV_ENABLED=false` — SecureShare still enforces EICAR test-string
+     detection, malicious executable header blocking (`MZ`, `\x7fELF`, `#!/`,
+     `<script`), strict extension allowlisting, and magic-byte + OpenXML archive
+     structural verification.
+  2. Hybrid Architecture: Host `clamd` on an OCI Always Free VM restricted by firewall
+     to your PaaS outbound IPs (or Tailscale/WireGuard tunnel) and set
+     `CLAMAV_ENABLED=true`, `CLAMAV_HOST=<clamav-private-ip>`, `CLAMAV_PORT=3310`.
+
+
+[H] IDENTITY & SSO (Local Auth + Free Microsoft Entra ID)
+--------------------------------------------------------------------------------
+- `AUTH_MODE=local` works globally out of the box with Argon2id + HS256 JWTs.
+- To enable enterprise Microsoft SSO for free (`AUTH_MODE=both` or `AUTH_MODE=entra`):
+  Microsoft Entra ID Free is included with your Azure account:
+  1. Register an API app in Microsoft Entra ID -> Expose an API -> Application ID URI.
+  2. Set `AUTH_MODE=both`, `ENTRA_TENANT_ID=<tenant-guid>`, `ENTRA_CLIENT_ID=<api-app-id>`.
+  3. `app/core/entra.py` verifies Entra RS256 tokens directly against Microsoft's public
+     JWKS endpoint and auto-provisions shadow users in PostgreSQL.
+
+
+[I] FREE CLOUD SIEM, LOG AGGREGATION & ALERTING (Replacing Paid Microsoft Sentinel)
+--------------------------------------------------------------------------------
+SecureShare ALREADY emits structured JSON events to `stdout`:
+- `ACCESS_LOG` (`app/middleware/logging.py`)
+- `SECURITY_AUDIT` (`app/utils/logger.py` + `app/db/crud.py`)
+
+Because Microsoft Sentinel + Log Analytics ingestion is paid, forward `stdout` logs
+to a **100% Free Cloud Log/SIEM Platform**:
+1. **Grafana Cloud (Free Forever Tier):**
+   - Includes **50 GB/month Loki logs**, 14-day retention, dashboards, and Alerting.
+   - Run **Grafana Alloy** (or Promtail) on your OCI VM or connect log drains to Loki.
+   - Recreate all 5 KQL alerts from `security/sentinel/*.kql` in LogQL:
+     * Brute Force (`action="FAILED_LOGIN"`, >= 5 in 5m by `ip_address`)
+     * Upload Spike (`action="FILE_UPLOAD"`, >= 20 in 10m by `user_id`)
+     * Malware Detected (`action="MALWARE_DETECTED"`)
+     * Exfiltration Burst (`action="FILE_DOWNLOAD"` or `"SHARE_DOWNLOAD"`, >= 15 in 5m)
+     * Privilege Escalation (`action="ROLE_CHANGE"` or `"PERMISSION_DENIED"`)
+2. **Better Stack Logs (Free Tier)** or **Axiom (Free Tier - 500 GB/month)**:
+   - Render and Koyeb support HTTP/Syslog log drains directly in their dashboard UI!
+   - Point Render/Koyeb Log Stream -> Better Stack or Axiom HTTP endpoint for instant
+     searchable JSON logs and email/Slack/Discord alerts with zero agents.
+
+
+[J] FREE AUTOMATED CI/CD DEPLOYMENT PIPELINE
+--------------------------------------------------------------------------------
+Your `.github/workflows/devsecops.yml` already runs Gitleaks, Bandit, Semgrep, Safety,
+pip-audit, Trivy, and Pytest on GitHub Actions for free.
+To automate global cloud deployment after `security_gate` passes:
+1. Push hardened Docker image to **GitHub Container Registry (`ghcr.io`)** (free):
+   - Use `docker/login-action@v3` with `${{ secrets.GITHUB_TOKEN }}` and
+     `docker/build-push-action@v5` pushing `ghcr.io/<your-github-user>/secureshare-api:latest`.
+2. Trigger backend deploy:
+   - Render/Koyeb: `curl -X POST "${{ secrets.DEPLOY_WEBHOOK_URL }}"`
+   - Azure Container Apps: `az containerapp update` via Azure OIDC login.
+   - OCI VM: SSH deploy action pulling the newly pushed `ghcr.io` image and running
+     `docker compose up -d` + `docker compose exec -T api alembic upgrade head`.
+3. Frontend (`frontend/`): Vercel / Cloudflare Pages automatically rebuilds and deploys
+   globally on every push to `main`!
+
+
+--------------------------------------------------------------------------------
+2.4 CRITICAL CODE-LEVEL CLOUD GOTCHAS & TUNING NOTES
+--------------------------------------------------------------------------------
+As a DevOps engineer reviewing the actual SecureShare code, address these 6 items
+when deploying globally:
+
+1. **CORS_ORIGINS Must Include Your Global Frontend URL:**
+   In `app/core/config.py` lines 89-96, `CORS_ORIGINS` defaults only to `localhost`
+   and `127.0.0.1`. On your cloud backend, set the environment variable as a JSON array:
+   `CORS_ORIGINS=["https://secureshare.vercel.app","https://yourdomain.com"]`
+
+2. **Do Not Set `DATABASE_URL` When Fetching `database-password` From Key Vault:**
+   In `app/core/config.py` line 111, `if self.DATABASE_URL: return self.DATABASE_URL`
+   takes precedence over `POSTGRES_PASSWORD`. Leave `DATABASE_URL` unset in cloud env
+   vars and configure `POSTGRES_SERVER`, `POSTGRES_PORT`, `POSTGRES_USER`,
+   `POSTGRES_DB`, `POSTGRES_SSLMODE=require` so Key Vault's `database-password` takes effect.
+
+3. **Worker Count vs. In-Memory Rate Limiter & RAM:**
+   - `app/middleware/rate_limit.py` stores sliding-window timestamps in Python process
+     memory (`self.request_records`, `self.auth_records`).
+   - Running `--workers 1` on a single free container keeps rate-limit counting
+     accurate and prevents OOM with Argon2id (64 MB/hash) on 512 MB PaaS plans.
+   - If you later scale horizontally (>1 replica), move rate limiting to Cloudflare
+     Edge WAF rules and/or **Upstash Redis (Free Tier: 10,000 commands/day)**.
+
+4. **Frontend Share Links (`share_url`) Resolution:**
+   `app/services/share_service.py` line 53 returns relative `f"/share/{quote(token)}"`.
+   The frontend appends this to `window.location.origin`, which automatically resolves to
+   `https://<your-global-frontend-domain>/share/<token>` once deployed!
+
+5. **Database Startup Race / Multi-Worker Migrations:**
+   Remove reliance on `init_db()` auto-creating tables across multiple workers; always
+   run `alembic upgrade head` explicitly as a release/pre-start command before starting
+   Uvicorn. Also ensure `ENVIRONMENT=production` and `DEBUG=false` in cloud so stack
+   traces and debug logs are suppressed.
+
+6. **Container `HEALTHCHECK` & Port Variable:**
+   If deploying to a PaaS that dynamically binds `$PORT` (like Render's `10000`), set
+   `PORT=8000` in the PaaS environment settings so both the platform router and the
+   Dockerfile `HEALTHCHECK` (`http://localhost:8000/health`) remain aligned!
+
+
+--------------------------------------------------------------------------------
+2.5 PRODUCTION CUTOVER CHECKLIST & END-TO-END VERIFICATION RUNBOOK
+--------------------------------------------------------------------------------
+
+PRE-FLIGHT CHECKLIST:
+[ ] PostgreSQL provisioned on Neon/Supabase/Aiven; `alembic upgrade head` succeeded.
+[ ] Azure Key Vault contains: `jwt-secret` (64+ hex chars), `storage-connection-string`,
+    and `database-password`.
+[ ] Service Principal (`Key Vault Secrets User`) or Managed Identity configured.
+[ ] Azure Storage Account `secure-files` container has `Public access level: Private`.
+[ ] Azure Storage Blob CORS configured for `https://<your-frontend-domain>`.
+[ ] Backend env vars set:
+    `ENVIRONMENT=production`, `DEBUG=false`, `AZURE_KEYVAULT_ENABLED=true`,
+    `AZURE_KEYVAULT_URL=https://<kv>.vault.azure.net/`,
+    `AZURE_STORAGE_CONTAINER_NAME=secure-files`,
+    `AZURE_STORAGE_USE_LOCAL_FALLBACK=false`,
+    `POSTGRES_SSLMODE=require`,
+    `CORS_ORIGINS=["https://<your-frontend-domain>"]`,
+    `PORT=8000`.
+[ ] Frontend deployed to Vercel / Cloudflare Pages with `VITE_API_BASE_URL=https://<your-api-domain>`
+    and SPA fallback rewrite to `/index.html`.
+[ ] Cloudflare Free DNS + TLS Full (Strict) + Bot Fight Mode + WAF rules enabled.
+
+POST-DEPLOY VERIFICATION COMMANDS (Smoke Tests):
+1. Verify Backend Health & Azure Modes:
+   curl -i https://<your-api-domain>/health
+   Expected: HTTP 200, `"status": "healthy"`, `"keyvault_enabled": true`, `"storage_mode": "azure"`.
+
+2. Verify OWASP Security Headers:
+   Check headers from step 1 include:
+   `x-content-type-options: nosniff`, `x-frame-options: DENY`,
+   `strict-transport-security`, `x-request-id`.
+
+3. Verify Auth Flow (Register -> Login -> Me):
+   Register via `POST https://<your-api-domain>/api/v1/auth/register`
+   Login via `POST https://<your-api-domain>/api/v1/auth/login`
+   Verify `/api/v1/users/me` returns 200 with Bearer token.
+
+4. Verify Secure Upload -> Azure Blob Storage -> SAS Download:
+   Upload a valid PDF via `https://<your-frontend-domain>`.
+   Confirm in Azure Portal -> Storage Account -> Containers -> `secure-files` that a
+   UUID-named `.pdf` blob appears with metadata (`original_filename`, `uploaded_by`,
+   `upload_time`), and confirm browser download works cleanly (verifying Storage CORS).
+
+5. Verify Share Gatekeeper & Revocation:
+   Create a share (`max_downloads=1`), open `https://<your-frontend-domain>/share/<token>`
+   logged in as the recipient, verify 1st download succeeds, 2nd download is denied (404),
+   and audit logs under `/api/v1/users/me/audit-logs` capture every event.
+
+6. Verify Security Defenses in Production:
+   - Upload EICAR test file or `.exe` renamed to `.pdf` -> must return 400/415.
+   - Rapidly hit `/api/v1/auth/login` >10 times in 60s -> must return 429 Too Many Requests.
+================================================================================
+END OF DOCUMENT
+================================================================================
