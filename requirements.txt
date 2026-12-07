@@ -23,10 +23,8 @@ bcrypt>=4.1.2
 PyJWT>=2.8.0
 cryptography>=42.0.5
 
-# Azure Cloud SDKs
-azure-identity>=1.15.0
-azure-keyvault-secrets>=4.8.0
-azure-storage-blob>=12.19.0
+# Supabase Cloud SDK
+supabase>=2.0.0
 
 # Configuration & Utilities
 python-dotenv>=1.0.1

@@ -1,80 +1,70 @@
 import json
 import logging
+import mimetypes
 import os
-import urllib.parse
-from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple
 
 from app.core.config import settings
 
-logger = logging.getLogger("secureshare.blob")
+logger = logging.getLogger("secureshare.storage")
 
 try:
-    from azure.storage.blob import (
-        BlobServiceClient,
-        BlobSasPermissions,
-        ContentSettings,
-        generate_blob_sas,
-    )
-    AZURE_STORAGE_SDK_AVAILABLE = True
+    from supabase import Client, create_client
+    SUPABASE_SDK_AVAILABLE = True
 except ImportError:
-    AZURE_STORAGE_SDK_AVAILABLE = False
-    logger.warning("Azure Storage SDK is not installed.")
+    SUPABASE_SDK_AVAILABLE = False
+    logger.warning("Supabase SDK is not installed.")
 
 
-class AzureBlobService:
+class SupabaseStorageService:
     """
-    Azure Blob Storage service managing private secure container file operations.
-    Follows Azure Security Best Practices:
-    - Container access type is strictly PRIVATE.
-    - Blobs are identified only by random UUIDs.
-    - Files are accessed via short-lived time-restricted Shared Access Signatures (SAS).
-    - Stores metadata: original_filename, uploaded_by, upload_time.
-    - Seamlessly falls back to local storage sandbox if Azure credentials are not yet configured.
+    Supabase Storage service managing private bucket file operations.
+    Security controls:
+    - Bucket access is strictly PRIVATE (public=False).
+    - Objects are stored under random UUID keys.
+    - Downloads use short-lived time-restricted Signed URLs.
+    - Seamlessly falls back to local storage sandbox if Supabase credentials are not configured.
     """
 
     def __init__(self):
-        self.container_name = settings.AZURE_STORAGE_CONTAINER_NAME
-        self.blob_service_client: Optional["BlobServiceClient"] = None
+        self.bucket_name = settings.SUPABASE_STORAGE_BUCKET
+        self.supabase: Optional["Client"] = None
         self.use_local_fallback = False
         self._initialize_storage()
 
     def _initialize_storage(self) -> None:
-        """Initialize Azure Blob Storage Client or setup local storage fallback."""
-        if AZURE_STORAGE_SDK_AVAILABLE:
+        """Initialize Supabase Storage Client or setup local storage fallback."""
+        if SUPABASE_SDK_AVAILABLE and settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY:
             try:
-                # 1. Connect via Storage Connection String
-                if settings.AZURE_STORAGE_CONNECTION_STRING and not settings.AZURE_STORAGE_CONNECTION_STRING.startswith("dummy"):
-                    self.blob_service_client = BlobServiceClient.from_connection_string(
-                        settings.AZURE_STORAGE_CONNECTION_STRING
+                self.supabase = create_client(
+                    settings.SUPABASE_URL,
+                    settings.SUPABASE_SERVICE_ROLE_KEY,
+                )
+                # Ensure private bucket exists
+                buckets = self.supabase.storage.list_buckets()
+                bucket_names = [
+                    b.name if hasattr(b, "name") else b.get("name") for b in buckets
+                ]
+                if self.bucket_name not in bucket_names:
+                    logger.info(f"Creating private Supabase bucket: '{self.bucket_name}'")
+                    self.supabase.storage.create_bucket(
+                        self.bucket_name,
+                        options={"public": False},
                     )
-                # 2. Connect via Storage Account Name + Azure Identity (DefaultAzureCredential)
-                elif settings.AZURE_STORAGE_ACCOUNT_NAME and not settings.AZURE_STORAGE_ACCOUNT_NAME.startswith("dummy"):
-                    from azure.identity import DefaultAzureCredential
-                    account_url = f"https://{settings.AZURE_STORAGE_ACCOUNT_NAME}.blob.core.windows.net"
-                    self.blob_service_client = BlobServiceClient(
-                        account_url=account_url,
-                        credential=DefaultAzureCredential()
-                    )
-
-                if self.blob_service_client:
-                    # Ensure private container exists
-                    container_client = self.blob_service_client.get_container_client(self.container_name)
-                    if not container_client.exists():
-                        logger.info(f"Creating private Azure container: '{self.container_name}'")
-                        # None = private container (no anonymous public read)
-                        self.blob_service_client.create_container(self.container_name, public_access=None)
-                    logger.info(f"Connected to Azure Blob Storage container '{self.container_name}'.")
-                    return
+                logger.info(f"Connected to Supabase Storage bucket '{self.bucket_name}'.")
+                return
             except Exception as exc:
+                if settings.ENVIRONMENT == "production":
+                    logger.error(f"Production Supabase Storage initialization failed: {exc}")
+                    raise
                 logger.warning(
-                    f"Azure Blob Storage connection failed: {exc}. "
-                    f"Falling back to local secure storage fallback."
+                    f"Supabase Storage connection failed: {exc}. "
+                    "Falling back to local secure storage sandbox."
                 )
 
         # Fallback to local storage
         self.use_local_fallback = True
-        self.local_dir = os.path.join(settings.LOCAL_STORAGE_DIR, self.container_name)
+        self.local_dir = os.path.join(settings.LOCAL_STORAGE_DIR, self.bucket_name)
         os.makedirs(self.local_dir, exist_ok=True)
         logger.info(f"Initialized local storage sandbox at '{self.local_dir}'.")
 
@@ -86,31 +76,25 @@ class AzureBlobService:
         metadata: Dict[str, str],
     ) -> str:
         """
-        Upload file content to private container.
-        Stores metadata: original_filename, uploaded_by, upload_time.
-        Returns the canonical blob URL.
+        Upload file content to private Supabase Storage bucket.
+        Returns the canonical object path reference.
         """
-        # Azure metadata requires ASCII-safe values
-        sanitized_metadata = {
-            k: urllib.parse.quote(str(v), safe="") for k, v in metadata.items()
-        }
-
-        if not self.use_local_fallback and self.blob_service_client:
+        if not self.use_local_fallback and self.supabase:
             try:
-                blob_client = self.blob_service_client.get_blob_client(
-                    container=self.container_name,
-                    blob=blob_name,
+                self.supabase.storage.from_(self.bucket_name).upload(
+                    path=blob_name,
+                    file=file_content,
+                    file_options={
+                        "content-type": content_type,
+                        "upsert": "true",
+                    },
                 )
-                blob_client.upload_blob(
-                    data=file_content,
-                    overwrite=True,
-                    content_settings=ContentSettings(content_type=content_type),
-                    metadata=sanitized_metadata,
+                logger.info(
+                    f"Successfully uploaded object '{blob_name}' to Supabase bucket '{self.bucket_name}'."
                 )
-                logger.info(f"Successfully uploaded blob '{blob_name}' to Azure container '{self.container_name}'.")
-                return blob_client.url
+                return f"supabase://{self.bucket_name}/{blob_name}"
             except Exception as exc:
-                logger.error(f"Error uploading blob to Azure: {exc}")
+                logger.error(f"Error uploading object to Supabase Storage: {exc}")
                 raise
 
         # Local storage fallback
@@ -131,49 +115,46 @@ class AzureBlobService:
 
     def generate_download_url(self, blob_name: str, expiry_minutes: int = 15) -> str:
         """
-        Generate a secure short-lived SAS download URL for private blobs.
+        Generate a secure short-lived Signed URL for private objects.
         If using local fallback, returns internal secure download endpoint.
         """
-        if not self.use_local_fallback and self.blob_service_client:
+        if not self.use_local_fallback and self.supabase:
             try:
-                # Generate user-delegation or account SAS
-                account_name = self.blob_service_client.account_name
-                account_key = self.blob_service_client.credential.account_key
-                expiry_time = datetime.now(timezone.utc) + timedelta(minutes=expiry_minutes)
-
-                sas_token = generate_blob_sas(
-                    account_name=account_name,
-                    container_name=self.container_name,
-                    blob_name=blob_name,
-                    account_key=account_key,
-                    permission=BlobSasPermissions(read=True),
-                    expiry=expiry_time,
+                expires_in_seconds = expiry_minutes * 60
+                response = self.supabase.storage.from_(self.bucket_name).create_signed_url(
+                    path=blob_name,
+                    expires_in=expires_in_seconds,
                 )
-                blob_client = self.blob_service_client.get_blob_client(self.container_name, blob_name)
-                return f"{blob_client.url}?{sas_token}"
+                signed_url = (
+                    response.get("signedURL")
+                    or response.get("signed_url")
+                    or (response.get("data") or {}).get("signedUrl")
+                )
+                if signed_url:
+                    if signed_url.startswith("/"):
+                        return f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1{signed_url}"
+                    return signed_url
             except Exception as exc:
-                logger.warning(f"Could not generate Azure SAS URL: {exc}. Returning standard download path.")
+                logger.warning(
+                    f"Could not generate Supabase Signed URL: {exc}. Returning standard download path."
+                )
                 return f"/api/v1/files/download/{blob_name}"
 
         return f"/api/v1/files/download/{blob_name}"
 
     def download_file(self, blob_name: str) -> Tuple[bytes, str]:
         """
-        Download blob content and content_type from storage.
+        Download object bytes and infer content_type from storage.
         """
-        if not self.use_local_fallback and self.blob_service_client:
-            blob_client = self.blob_service_client.get_blob_client(
-                container=self.container_name,
-                blob=blob_name
-            )
-            data = blob_client.download_blob().readall()
-            properties = blob_client.get_blob_properties()
-            content_type = properties.content_settings.content_type or "application/octet-stream"
+        if not self.use_local_fallback and self.supabase:
+            data = self.supabase.storage.from_(self.bucket_name).download(blob_name)
+            guessed_type, _ = mimetypes.guess_type(blob_name)
+            content_type = guessed_type or "application/octet-stream"
             return data, content_type
 
         file_path = os.path.join(self.local_dir, blob_name)
         if not os.path.exists(file_path):
-            raise FileNotFoundError(f"Blob '{blob_name}' does not exist.")
+            raise FileNotFoundError(f"Object '{blob_name}' does not exist.")
 
         with open(file_path, "rb") as f:
             data = f.read()
@@ -188,14 +169,13 @@ class AzureBlobService:
         return data, content_type
 
     def delete_file(self, blob_name: str) -> bool:
-        """Delete blob from container."""
-        if not self.use_local_fallback and self.blob_service_client:
+        """Delete object from Supabase Storage bucket."""
+        if not self.use_local_fallback and self.supabase:
             try:
-                blob_client = self.blob_service_client.get_blob_client(self.container_name, blob_name)
-                blob_client.delete_blob()
+                self.supabase.storage.from_(self.bucket_name).remove([blob_name])
                 return True
             except Exception as exc:
-                logger.error(f"Error deleting blob '{blob_name}' from Azure: {exc}")
+                logger.error(f"Error deleting object '{blob_name}' from Supabase Storage: {exc}")
                 return False
 
         file_path = os.path.join(self.local_dir, blob_name)
@@ -209,4 +189,4 @@ class AzureBlobService:
         return deleted
 
 
-blob_service = AzureBlobService()
+blob_service = SupabaseStorageService()

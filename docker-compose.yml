@@ -21,19 +21,14 @@ services:
       - POSTGRES_PASSWORD=SecureShareP@ssw0rd123!
       - POSTGRES_DB=secureshare_db
       - DATABASE_URL=postgresql+psycopg2://secureshare_user:SecureShareP@ssw0rd123!@postgres:5432/secureshare_db
-      - AZURE_KEYVAULT_ENABLED=false
-      - AZURE_STORAGE_CONTAINER_NAME=secure-files
-      # Local Azurite connection string for testing Azure SDK locally
-      - AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
-      - AZURE_STORAGE_USE_LOCAL_FALLBACK=true
+      - SUPABASE_STORAGE_BUCKET=secure-files
+      - LOCAL_STORAGE_DIR=secure_storage_data
       - CLAMAV_ENABLED=true
       - CLAMAV_HOST=clamav
       - CLAMAV_PORT=3310
     depends_on:
       postgres:
         condition: service_healthy
-      azurite:
-        condition: service_started
       clamav:
         condition: service_started
     networks:
@@ -65,21 +60,6 @@ services:
       retries: 5
 
   # ============================================================================
-  # Azurite (Official Azure Storage Emulator)
-  # ============================================================================
-  azurite:
-    image: mcr.microsoft.com/azure-storage/azurite:latest
-    container_name: secureshare_azurite
-    restart: unless-stopped
-    ports:
-      - "10000:10000"
-    command: "azurite-blob --blobHost 0.0.0.0 --blobPort 10000 --loose"
-    networks:
-      - secureshare_net
-    volumes:
-      - azurite_data:/data
-
-  # ============================================================================
   # ClamAV Antivirus Daemon
   # ============================================================================
   clamav:
@@ -94,8 +74,6 @@ services:
 
 volumes:
   pgdata:
-    driver: local
-  azurite_data:
     driver: local
   local_storage:
     driver: local

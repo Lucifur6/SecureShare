@@ -33,3 +33,5 @@ azurite_data/
 .DS_Store
 .vscode/
 .idea/
+
+secure_storage_data/
