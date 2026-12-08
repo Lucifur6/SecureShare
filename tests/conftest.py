@@ -9,16 +9,22 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-# Set test environment flags
+# Set test environment flags (force offline local storage & in-memory SQLite)
 os.environ["ENVIRONMENT"] = "test"
 os.environ["SECRET_KEY"] = "super-secret-test-key-32-chars-long-minimum-jwt!"
-os.environ["AZURE_KEYVAULT_ENABLED"] = "false"
-os.environ["AZURE_STORAGE_USE_LOCAL_FALLBACK"] = "true"
+os.environ["SUPABASE_URL"] = ""
+os.environ["SUPABASE_SERVICE_ROLE_KEY"] = ""
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from app.main import app
 from app.core.config import settings
 from app.db.database import Base, get_db
 from app.db.models import User, FileRecord, AuditLog
+from app.services.blob_service import blob_service
+
+# Guarantee offline storage isolation even if .env was pre-loaded
+blob_service.client = None
+blob_service.use_local_fallback = True
 
 # In-memory SQLite engine for fast, isolated test runs
 TEST_DATABASE_URL = "sqlite:///:memory:"

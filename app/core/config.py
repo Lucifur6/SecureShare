@@ -1,12 +1,11 @@
-import os
-from typing import List, Optional
-from pydantic import AnyHttpUrl, field_validator
+from typing import List, Optional, Union
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """
-    Application Settings loaded from Environment variables and/or Azure Key Vault.
+    Application Settings loaded from Environment variables and .env.
     Strictly follows 12-factor application design principles.
     """
     model_config = SettingsConfigDict(
@@ -30,49 +29,27 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
-
-    # Authentication Mode: "local" (app-issued HS256), "entra" (Microsoft Entra ID
-    # RS256 via JWKS) or "both" (dispatch per token shape). Defaults to "local" so
-    # that existing endpoints, tests and team-mates' flows keep working unchanged.
     AUTH_MODE: str = "local"
 
-    # Microsoft Entra ID (OIDC) Configuration
-    ENTRA_TENANT_ID: Optional[str] = None
-    ENTRA_CLIENT_ID: Optional[str] = None  # API Application ID / audience
-    ENTRA_ISSUER: Optional[str] = None  # defaults to tenant v2.0 issuer
-    ENTRA_JWKS_URI: Optional[str] = None  # explicit override (e.g. for tests)
-    JWKS_CACHE_TTL_SECONDS: int = 86400
-    JWKS_REFRESH_COOLDOWN_SECONDS: int = 300
-    JWKS_HTTP_TIMEOUT_SECONDS: int = 5
-    JWT_LEEWAY_SECONDS: int = 60
-
-    # Sharing Policy Defaults (Member 2 module)
-    SHARE_SAS_EXPIRY_MINUTES: int = 5  # short-lived SAS issued by Member 3's service
+    # Sharing Policy Defaults
+    SHARE_SAS_EXPIRY_MINUTES: int = 5
     SHARE_MAX_DOWNLOADS_CAP: int = 100
     SHARE_MAX_EXPIRY_DAYS: int = 90
 
-    # Database Configuration (PostgreSQL)
+    # Database Configuration (Supabase PostgreSQL)
     POSTGRES_SERVER: str = "localhost"
     POSTGRES_PORT: int = 5432
     POSTGRES_USER: str = "secureshare_user"
     POSTGRES_PASSWORD: str = "SecureShareP@ssw0rd123!"
     POSTGRES_DB: str = "secureshare_db"
-    POSTGRES_SSLMODE: Optional[str] = None  # e.g., 'require' for Azure Database for PostgreSQL
+    POSTGRES_SSLMODE: Optional[str] = "require"
     DATABASE_URL: Optional[str] = None
 
-    # Azure Key Vault Configuration
-    AZURE_KEYVAULT_URL: Optional[str] = None
-    AZURE_KEYVAULT_ENABLED: bool = False
-    AZURE_TENANT_ID: Optional[str] = None
-    AZURE_CLIENT_ID: Optional[str] = None
-    AZURE_CLIENT_SECRET: Optional[str] = None
-    AZURE_KEYVAULT_FALLBACK_TO_ENV: bool = True
-
-    # Azure Blob Storage Configuration
-    AZURE_STORAGE_CONNECTION_STRING: Optional[str] = None
-    AZURE_STORAGE_ACCOUNT_NAME: Optional[str] = None
-    AZURE_STORAGE_CONTAINER_NAME: str = "secure-files"
-    AZURE_STORAGE_USE_LOCAL_FALLBACK: bool = True
+    # Supabase Configuration
+    SUPABASE_URL: Optional[str] = None
+    SUPABASE_ANON_KEY: Optional[str] = None
+    SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
+    SUPABASE_STORAGE_BUCKET: str = "secure-files"
     LOCAL_STORAGE_DIR: str = "secure_storage_data"
 
     # File Upload Constraints
@@ -102,44 +79,30 @@ class Settings(BaseSettings):
     CLAMAV_HOST: str = "localhost"
     CLAMAV_PORT: int = 3310
 
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def assemble_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
+        if isinstance(v, str) and not v.startswith("["):
+            return [i.strip() for i in v.split(",") if i.strip()]
+        return v
+
     def get_database_url(self) -> str:
         """
-        Construct or return the SQLAlchemy-compatible PostgreSQL connection string.
-        Supports both local PostgreSQL and Azure Database for PostgreSQL Flexible Server
-        without code changes via environment variables.
+        Returns the SQLAlchemy database URL.
+        Prefer DATABASE_URL (Supabase), otherwise build from POSTGRES_* variables.
         """
         if self.DATABASE_URL:
             return self.DATABASE_URL
+
         import urllib.parse
-        encoded_user = urllib.parse.quote_plus(self.POSTGRES_USER)
-        encoded_pwd = urllib.parse.quote_plus(self.POSTGRES_PASSWORD)
-        url = (
-            f"postgresql+psycopg2://{encoded_user}:{encoded_pwd}@"
-            f"{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
+        user = urllib.parse.quote_plus(self.POSTGRES_USER)
+        password = urllib.parse.quote_plus(self.POSTGRES_PASSWORD)
+
+        return (
+            f"postgresql+psycopg2://{user}:{password}@"
+            f"{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/"
+            f"{self.POSTGRES_DB}?sslmode=require"
         )
-        if self.POSTGRES_SSLMODE:
-            url += f"?sslmode={self.POSTGRES_SSLMODE}"
-        return url
-
-    def get_entra_issuer(self) -> Optional[str]:
-        """Resolve the expected token issuer for the configured Entra tenant."""
-        if self.ENTRA_ISSUER:
-            return self.ENTRA_ISSUER
-        if self.ENTRA_TENANT_ID:
-            return f"https://login.microsoftonline.com/{self.ENTRA_TENANT_ID}/v2.0"
-        return None
-
-    def get_entra_jwks_uri(self) -> Optional[str]:
-        """Resolve the JWKS endpoint used to fetch signing keys."""
-        if self.ENTRA_JWKS_URI:
-            return self.ENTRA_JWKS_URI
-        if self.ENTRA_TENANT_ID:
-            return (
-                f"https://login.microsoftonline.com/{self.ENTRA_TENANT_ID}"
-                "/discovery/v2.0/keys"
-            )
-        return None
-
 
 
 settings = Settings()

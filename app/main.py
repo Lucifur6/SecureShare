@@ -6,11 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import auth, files, shares, upload, users
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
-from app.core.keyvault import init_keyvault_secrets
 from app.db.database import init_db
 from app.middleware.auth import JWTAuthMiddleware
 from app.middleware.logging import RequestLoggingMiddleware
 from app.middleware.rate_limit import RateLimiterMiddleware
+from app.services.blob_service import blob_service
 from app.utils.logger import setup_logging
 
 logger = logging.getLogger("secureshare.main")
@@ -20,19 +20,13 @@ logger = logging.getLogger("secureshare.main")
 async def lifespan(app: FastAPI):
     """
     Application Lifespan Context Manager.
-    Handles startup secret hydration, database initialization, and graceful shutdown.
+    Handles startup database initialization and graceful shutdown.
     """
     # 1. Initialize Structured Logging
     setup_logging()
     logger.info("Initializing SecureShare Backend Services...")
 
-    # 2. Hydrate secrets from Azure Key Vault (with fallback to .env)
-    try:
-        init_keyvault_secrets(settings)
-    except Exception as exc:
-        logger.error(f"Error during Key Vault initialization: {exc}")
-
-    # 3. Initialize Database Schema
+    # 2. Initialize Database Schema
     try:
         init_db()
     except Exception as exc:
@@ -52,8 +46,8 @@ app = FastAPI(
     description=(
         "**SecureShare** is an enterprise-grade cloud-based secure document sharing backend.\n\n"
         "### Security Architecture & Features\n"
-        "- **Azure Key Vault**: Zero-trust credential isolation (secrets fetched dynamically with .env fallback).\n"
-        "- **Azure Blob Storage**: Segregated private container ('secure-files') with randomized UUID filenames.\n"
+        "- **Supabase PostgreSQL**: Managed cloud relational database with TLS encryption (`sslmode=require`).\n"
+        "- **Supabase Storage**: Segregated private bucket ('secure-files') with randomized UUID filenames and short-lived signed URLs.\n"
         "- **JWT Authentication**: Encrypted tokens with sliding session refresh and constant-time password verification.\n"
         "- **Multi-Layer Validation**: Strict 25MB threshold, allowlisted extensions (.pdf, .png, .jpg, .jpeg, .docx), and deep magic byte MIME inspection.\n"
         "- **Malware Defense**: Heuristic signature analysis and ClamAV integration.\n"
@@ -75,7 +69,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
     expose_headers=["X-Request-ID", "Content-Disposition"]
 )
@@ -122,7 +116,6 @@ def health_check():
     """
     return {
         "status": "healthy",
-        "keyvault_enabled": settings.AZURE_KEYVAULT_ENABLED,
-        "storage_mode": "azure" if settings.AZURE_STORAGE_CONNECTION_STRING else "local_fallback",
-        "timestamp": settings.VERSION
+        "storage_mode": "local_fallback" if blob_service.use_local_fallback else "supabase",
+        "version": settings.VERSION
     }

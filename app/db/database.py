@@ -48,8 +48,8 @@ def get_engine():
         else:
             eng = create_engine(
                 raw_db_url,
-                pool_size=10,
-                max_overflow=20,
+                pool_size=5,
+                max_overflow=5,
                 pool_pre_ping=True,
                 pool_recycle=300,
             )
@@ -65,9 +65,13 @@ def get_engine():
         logger.info(f"Database connected using: {raw_db_url.split('@')[-1] if '@' in raw_db_url else 'local'}")
         return engine
     except Exception as exc:
+        if settings.ENVIRONMENT == "production":
+            logger.error(f"Production database connection failed: {exc}")
+            raise
+
         logger.warning(
             f"Primary database connection to PostgreSQL failed: {exc}. "
-            "Falling back to local SQLite database (secureshare.db) for instant execution."
+            "Falling back to local SQLite database (secureshare.db) for local development."
         )
         sqlite_fallback = "sqlite:///./secureshare.db"
         eng = create_engine(sqlite_fallback, connect_args={"check_same_thread": False})
