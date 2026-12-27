@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/useAuth.ts';
-import { LogOutIcon, ShieldCheckIcon, UserIcon } from './Icons.tsx';
+import { LogOutIcon, ShieldCheckIcon } from './Icons.tsx';
 import { ProfileModal } from './ProfileModal.tsx';
+import { ThemeToggle } from './ThemeToggle.tsx';
 
 export function Navbar() {
   const { isAuthenticated, user, logout } = useAuth();
@@ -11,51 +12,57 @@ export function Navbar() {
     <header className="navbar">
       <div className="navbar-container">
         <div className="navbar-brand">
-          <div className="brand-logo-badge">
-            <ShieldCheckIcon size={24} className="brand-icon" />
+          <div className="brand-logo-badge" aria-hidden="true">
+            <ShieldCheckIcon size={20} />
           </div>
           <div className="brand-text">
             <span className="brand-title">SecureShare</span>
-            <span className="brand-badge">Zero-Trust Cloud</span>
+            <span className="brand-badge">Zero-trust cloud</span>
           </div>
         </div>
 
-        {isAuthenticated && user && (
-          <div className="navbar-user-section">
-            <div
-              className="user-info-card"
-              role="button"
-              tabIndex={0}
-              onClick={() => setIsProfileOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setIsProfileOpen(true);
-                }
-              }}
-              title="Click to view and edit profile"
-            >
-              <div className="user-avatar">
-                <UserIcon size={16} />
+        <div className="navbar-actions">
+          <ThemeToggle />
+
+          {isAuthenticated && user && (
+            <div className="navbar-user-section">
+              <div
+                className="user-info-card"
+                role="button"
+                tabIndex={0}
+                onClick={() => setIsProfileOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setIsProfileOpen(true);
+                  }
+                }}
+                title="Open profile"
+                aria-label={`Open profile for ${user.name}`}
+              >
+                <div className="user-avatar" aria-hidden="true">
+                  {user.name.trim().charAt(0).toUpperCase() || 'U'}
+                </div>
+                <div className="user-details">
+                  <span className="user-name">{user.name}</span>
+                  <span className="user-email" title={user.email}>
+                    {user.email}
+                  </span>
+                </div>
               </div>
-              <div className="user-details">
-                <span className="user-name">{user.name}</span>
-                <span className="user-email" title={user.email}>
-                  {user.email}
-                </span>
-              </div>
+              <button
+                type="button"
+                className="btn btn-tertiary btn-sm logout-btn"
+                onClick={() => logout()}
+                title="Sign out of SecureShare"
+                aria-label="Sign out of SecureShare"
+              >
+                <LogOutIcon size={15} />
+                <span>Sign out</span>
+              </button>
             </div>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm logout-btn"
-              onClick={() => logout()}
-              title="Sign out of SecureShare"
-            >
-              <LogOutIcon size={16} />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <ProfileModal

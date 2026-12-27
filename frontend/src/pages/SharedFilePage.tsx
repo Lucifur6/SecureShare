@@ -75,15 +75,14 @@ export function SharedFilePage() {
       <main className="shared-page-main">
         <div className="shared-page-container">
           {/* Top navigation back to recipient's dashboard */}
-          <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'flex-start' }}>
+          <div className="shared-back-row">
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => navigate('/')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
             >
               <ArrowLeftIcon size={16} />
-              <span>Back to Dashboard</span>
+              <span>Back to dashboard</span>
             </button>
           </div>
 
@@ -92,7 +91,7 @@ export function SharedFilePage() {
               <div className="shared-icon-badge">
                 <FileIcon size={32} />
               </div>
-              <h1 className="shared-title">Protected Document Transfer</h1>
+              <h1 className="shared-title">Protected document transfer</h1>
               <p className="shared-subtitle">
                 A document has been securely shared with you via SecureShare.
               </p>
@@ -102,7 +101,7 @@ export function SharedFilePage() {
               <div className="alert alert-error">
                 <ShieldAlertIcon size={20} />
                 <div>
-                  <strong>Invalid Share Link</strong>
+                  <strong>Invalid share link</strong>
                   <p className="alert-sub">
                     The link appears incomplete or malformed. Please request a new share link from
                     the document owner.
@@ -117,7 +116,7 @@ export function SharedFilePage() {
                     <ShieldCheckIcon size={20} />
                   </div>
                   <div className="notice-content">
-                    <span className="notice-title">Zero-Trust Access Control Enforced</span>
+                    <span className="notice-title">Zero-trust access control enforced</span>
                     <p className="notice-body">
                       This link requires recipient identity verification. Access is only granted if
                       your authenticated SecureShare account email matches the designated recipient.
@@ -137,7 +136,7 @@ export function SharedFilePage() {
                     <div className="success-badge-wrap">
                       <CheckIcon size={24} className="text-emerald" />
                     </div>
-                    <h2 className="download-complete-title">Download Initiated!</h2>
+                    <h2 className="download-complete-title">Download initiated</h2>
                     <p className="download-filename">{downloadSuccess.file_name}</p>
                     <div className="download-stats-grid">
                       <div className="stat-pill">
@@ -151,7 +150,7 @@ export function SharedFilePage() {
                         <span className="pill-val">{downloadSuccess.remaining_downloads}</span>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <div className="download-complete-actions">
                       <button
                         type="button"
                         className="btn btn-secondary"
@@ -159,15 +158,15 @@ export function SharedFilePage() {
                         disabled={isDownloading || downloadSuccess.remaining_downloads <= 0}
                       >
                         {downloadSuccess.remaining_downloads > 0
-                          ? 'Download Again'
-                          : 'Download Limit Reached'}
+                          ? 'Download again'
+                          : 'Download limit reached'}
                       </button>
                       <button
                         type="button"
                         className="btn btn-primary"
                         onClick={() => navigate('/')}
                       >
-                        Go to My Dashboard
+                        Go to dashboard
                       </button>
                     </div>
                   </div>
@@ -191,7 +190,7 @@ export function SharedFilePage() {
                       ) : (
                         <>
                           <UserIcon size={20} />
-                          <span>Sign in to Unlock Document</span>
+                          <span>Sign in to unlock document</span>
                         </>
                       )}
                     </button>
@@ -217,7 +216,7 @@ export function SharedFilePage() {
                       ) : (
                         <>
                           <DownloadIcon size={20} />
-                          <span>Download Secured Document</span>
+                          <span>Download secured document</span>
                         </>
                       )}
                     </button>

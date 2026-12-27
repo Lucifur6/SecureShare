@@ -84,16 +84,15 @@ function ProfileModalDialog({ onClose }: ProfileModalDialogProps) {
       <div
         className="modal-card profile-modal-card"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '480px' }}
       >
         <div className="modal-header">
           <div className="modal-title-group">
             <div className="modal-icon-badge">
-              <UserIcon size={20} />
+              <UserIcon size={18} />
             </div>
             <div>
               <h2 id="profile-modal-title" className="modal-title">
-                User Profile
+                Profile
               </h2>
               <p className="modal-subtitle">View your account details and update your display name.</p>
             </div>
@@ -111,63 +110,49 @@ function ProfileModalDialog({ onClose }: ProfileModalDialogProps) {
 
         <form onSubmit={handleSubmit} className="modal-body profile-modal-body">
           {error && (
-            <div className="alert alert-error" role="alert" style={{ marginBottom: '1rem' }}>
+            <div className="alert alert-error" role="alert">
               <span>{error}</span>
             </div>
           )}
 
           {successNotice && (
-            <div className="alert alert-success" role="status" style={{ marginBottom: '1rem' }}>
+            <div className="alert alert-success" role="status">
               <ShieldCheckIcon size={18} />
               <span>{successNotice}</span>
             </div>
           )}
 
-          {/* Read-Only Email Field */}
           <div className="form-group">
             <label className="form-label" htmlFor="profile-email">
-              Registered Email Address
+              Email address
             </label>
-            <div className="input-with-icon-wrap" style={{ position: 'relative' }}>
+            <div className="input-with-icon-wrap">
               <input
                 id="profile-email"
                 type="email"
-                className="form-input form-input-disabled"
+                className="form-input form-input-disabled password-input"
                 value={user.email}
                 disabled
                 readOnly
                 aria-readonly="true"
-                style={{
-                  paddingRight: '2.5rem',
-                  backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                  cursor: 'not-allowed',
-                  opacity: 0.85,
-                }}
               />
               <div
-                style={{
-                  position: 'absolute',
-                  right: '0.875rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--text-muted)',
-                  display: 'flex',
-                  alignItems: 'center',
-                }}
+                className="input-icon-btn"
                 title="Email is permanent and cannot be modified"
+                aria-hidden="true"
               >
                 <LockIcon size={16} />
               </div>
             </div>
-            <p className="form-helper-text" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.375rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              <span>Registered email address is immutable and cannot be changed for security &amp; zero-trust access control.</span>
+            <p className="form-helper-text">
+              Registered email address is immutable and cannot be changed for security &amp;
+              zero-trust access control.
             </p>
           </div>
 
-          {/* Editable Display Name */}
-          <div className="form-group" style={{ marginTop: '1.25rem' }}>
+          <div className="form-group" style={{ marginTop: '1rem' }}>
             <label className="form-label" htmlFor="profile-name">
-              Display Name <span style={{ color: 'var(--primary)' }}>*</span>
+              Display name
             </label>
             <input
               id="profile-name"
@@ -182,45 +167,31 @@ function ProfileModalDialog({ onClose }: ProfileModalDialogProps) {
               disabled={isSaving}
               autoFocus
             />
-            <p className="form-helper-text" style={{ marginTop: '0.375rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+            <p className="form-helper-text">
               Between 2 and 100 characters. Visible to recipients on shared documents.
             </p>
           </div>
 
-          {/* Account Security Metadata */}
-          <div
-            className="account-meta-box"
-            style={{
-              marginTop: '1.5rem',
-              padding: '0.875rem 1rem',
-              background: 'rgba(19, 28, 49, 0.6)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.5rem',
-              fontSize: '0.75rem',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
-              <span>Account Status:</span>
-              <span style={{ color: 'var(--success)', fontWeight: 600 }}>Active</span>
+          <div className="account-meta-box">
+            <div className="account-meta-row">
+              <span>Account status</span>
+              <strong>Active</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
-              <span>Authentication:</span>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>Local DB (Argon2id)</span>
+            <div className="account-meta-row">
+              <span>Authentication</span>
+              <strong>Local DB (Argon2id)</strong>
             </div>
             {user.id && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
-                <span>User ID:</span>
-                <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+              <div className="account-meta-row">
+                <span>User ID</span>
+                <span className="mono-id">
                   {user.id.slice(0, 8)}...{user.id.slice(-6)}
                 </span>
               </div>
             )}
           </div>
 
-          <div className="modal-footer" style={{ marginTop: '1.5rem', padding: 0 }}>
+          <div className="modal-footer" style={{ marginTop: '1.1rem' }}>
             <button
               type="button"
               className="btn btn-secondary"
@@ -240,7 +211,7 @@ function ProfileModalDialog({ onClose }: ProfileModalDialogProps) {
                   <span>Saving...</span>
                 </>
               ) : (
-                <span>Save Changes</span>
+                <span>Save changes</span>
               )}
             </button>
           </div>

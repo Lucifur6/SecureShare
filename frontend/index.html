@@ -6,6 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SecureShare</title>
     <meta name="description" content="Secure Cloud-Based Document Sharing Platform with Access Control and Security Monitoring" />
+    <script>
+      try {
+        var storedTheme = localStorage.getItem('secureshare_theme');
+        var theme = storedTheme === 'light' ? 'light' : 'dark';
+        if (window.location.search.includes('theme=light')) theme = 'light';
+        if (window.location.search.includes('theme=dark')) theme = 'dark';
+        document.documentElement.dataset.theme = theme;
+      } catch (error) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

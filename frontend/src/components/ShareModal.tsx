@@ -10,6 +10,20 @@ import {
   ShieldCheckIcon,
 } from './Icons.tsx';
 
+function formatExpiry(dateStr: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(dateStr));
+  } catch {
+    return dateStr;
+  }
+}
+
 interface ShareModalProps {
   isOpen: boolean;
   file: FileItem | null;
@@ -183,7 +197,7 @@ export function ShareModal({ isOpen, file, onClose, onSuccess }: ShareModalProps
               <ShareIcon size={20} />
             </div>
             <h2 id="share-modal-title" className="modal-title">
-              Share Document
+              Share document
             </h2>
           </div>
           <button
@@ -217,7 +231,7 @@ export function ShareModal({ isOpen, file, onClose, onSuccess }: ShareModalProps
               <div className="alert alert-success" role="status">
                 <ShieldCheckIcon size={20} />
                 <div>
-                  <strong>Secure Share Link Generated</strong>
+                  <strong>Secure share link generated</strong>
                   <p className="alert-sub">
                     Only <strong>{shareResult.recipient_email}</strong> can access this file after
                     authenticating via Microsoft Entra ID.
@@ -264,7 +278,7 @@ export function ShareModal({ isOpen, file, onClose, onSuccess }: ShareModalProps
                 <div className="share-meta-item">
                   <span className="meta-label">Expires</span>
                   <span className="meta-val">
-                    {new Date(shareResult.expires_at).toLocaleString()}
+                    {formatExpiry(shareResult.expires_at)}
                   </span>
                 </div>
                 <div className="share-meta-item">
@@ -294,7 +308,7 @@ export function ShareModal({ isOpen, file, onClose, onSuccess }: ShareModalProps
             <form onSubmit={handleSubmit} className="share-form">
               <div className="form-group">
                 <label htmlFor="recipient-email" className="form-label">
-                  Recipient Microsoft Entra Email
+                  Recipient email
                 </label>
                 <input
                   id="recipient-email"
@@ -312,7 +326,7 @@ export function ShareModal({ isOpen, file, onClose, onSuccess }: ShareModalProps
               </div>
 
               <div className="form-group">
-                <label className="form-label">Access Duration</label>
+                <label className="form-label">Access duration</label>
                 <div className="pill-group">
                   {(['1h', '24h', '7d', '30d', 'custom'] as const).map((opt) => (
                     <button
@@ -322,11 +336,11 @@ export function ShareModal({ isOpen, file, onClose, onSuccess }: ShareModalProps
                       onClick={() => setExpiryOption(opt)}
                       disabled={isSubmitting}
                     >
-                      {opt === '1h' && '1 Hour'}
-                      {opt === '24h' && '24 Hours'}
-                      {opt === '7d' && '7 Days'}
-                      {opt === '30d' && '30 Days'}
-                      {opt === 'custom' && 'Custom Date'}
+                      {opt === '1h' && '1 hour'}
+                      {opt === '24h' && '24 hours'}
+                      {opt === '7d' && '7 days'}
+                      {opt === '30d' && '30 days'}
+                      {opt === 'custom' && 'Custom date'}
                     </button>
                   ))}
                 </div>
@@ -348,7 +362,7 @@ export function ShareModal({ isOpen, file, onClose, onSuccess }: ShareModalProps
 
               <div className="form-group">
                 <label htmlFor="max-downloads" className="form-label">
-                  Download Limit Quota
+                  Download limit
                 </label>
                 <div className="quota-input-wrap">
                   <input
@@ -386,10 +400,10 @@ export function ShareModal({ isOpen, file, onClose, onSuccess }: ShareModalProps
                   {isSubmitting ? (
                     <>
                       <span className="btn-spinner" />
-                      <span>Creating Grant...</span>
+                      <span>Creating grant...</span>
                     </>
                   ) : (
-                    'Generate Share Link'
+                    'Generate share link'
                   )}
                 </button>
               </div>

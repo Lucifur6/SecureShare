@@ -5,8 +5,6 @@ import {
   FileIcon,
   FileImageIcon,
   FilePdfIcon,
-  ShieldAlertIcon,
-  ShieldCheckIcon,
   UsersIcon,
 } from './Icons.tsx';
 
@@ -75,123 +73,82 @@ export function SharedWithMeTable({
     return (
       <div className="empty-table-state">
         <div className="empty-icon-wrap">
-          <UsersIcon size={48} className="empty-icon" />
+          <UsersIcon size={28} className="empty-icon" />
         </div>
-        <h3 className="empty-title">No documents shared with you yet</h3>
+        <h3 className="empty-title">Nothing shared with you yet</h3>
         <p className="empty-desc">
           When another SecureShare user shares an encrypted document with your registered email,
-          it will automatically appear here for direct zero-trust download.
+          it will appear here for direct zero-trust download.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="file-table-wrapper">
-      <table className="file-table">
-        <thead>
-          <tr>
-            <th>Document</th>
-            <th>Shared By</th>
-            <th>Size</th>
-            <th>Date Shared</th>
-            <th>Expires</th>
-            <th>Quota Left</th>
-            <th className="text-right">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => {
-            const isCurrentlyDownloading = downloadingId === item.share_id;
-            const isExpired = item.status === 'EXPIRED';
-            const isAvailable = item.can_download && item.remaining_downloads > 0 && !isExpired;
+    <div className="received-list">
+      {items.map((item) => {
+        const isCurrentlyDownloading = downloadingId === item.share_id;
+        const isExpired = item.status === 'EXPIRED';
+        const isAvailable = item.can_download && item.remaining_downloads > 0 && !isExpired;
 
-            return (
-              <tr key={item.share_id} className={!isAvailable ? 'row-blocked' : ''}>
-                <td className="cell-filename">
-                  <div className="filename-container">
-                    {getFileIcon(item.content_type, item.file_name)}
-                    <div className="filename-text-wrap">
-                      <span className="filename-text" title={item.file_name}>
-                        {item.file_name}
-                      </span>
-                      <span className="hash-subtext">
-                        {item.content_type.split('/')[1] || item.content_type}
-                      </span>
-                    </div>
-                  </div>
-                </td>
-                <td className="cell-sender">
-                  <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                      {item.sender_name}
-                    </span>
-                    <span
-                      style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}
-                      title={item.sender_email}
-                    >
-                      {item.sender_email}
-                    </span>
-                  </div>
-                </td>
-                <td className="cell-size">{formatFileSize(item.size)}</td>
-                <td className="cell-date">{formatDate(item.shared_at)}</td>
-                <td className="cell-expires">
-                  {isExpired ? (
-                    <span className="badge badge-error">Expired</span>
-                  ) : (
-                    <span>{formatDate(item.expires_at)}</span>
-                  )}
-                </td>
-                <td className="cell-quota">
-                  <span
-                    className={`badge ${
-                      item.remaining_downloads > 0 ? 'badge-clean' : 'badge-error'
-                    }`}
-                  >
-                    {item.remaining_downloads > 0 ? (
-                      <>
-                        <ShieldCheckIcon size={12} />
-                        <span>{item.remaining_downloads} / {item.max_downloads} left</span>
-                      </>
-                    ) : (
-                      <>
-                        <ShieldAlertIcon size={12} />
-                        <span>Exhausted</span>
-                      </>
-                    )}
-                  </span>
-                </td>
-                <td className="cell-actions text-right">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => onDownload(item)}
-                    disabled={!isAvailable || isCurrentlyDownloading}
-                    title={
-                      !isAvailable
-                        ? 'Download quota reached or share expired'
-                        : 'Download secured document'
-                    }
-                  >
-                    {isCurrentlyDownloading ? (
-                      <>
-                        <span className="btn-spinner" />
-                        <span>Downloading...</span>
-                      </>
-                    ) : (
-                      <>
-                        <DownloadIcon size={14} />
-                        <span>Download</span>
-                      </>
-                    )}
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+        return (
+          <article
+            key={item.share_id}
+            className={`received-row ${!isAvailable ? 'received-unavailable' : ''}`}
+          >
+            <div className="received-icon" aria-hidden="true">
+              {getFileIcon(item.content_type, item.file_name)}
+            </div>
+
+            <div className="received-main">
+              <div className="received-top">
+                <span className="received-name" title={item.file_name}>
+                  {item.file_name}
+                </span>
+              </div>
+              <p className="received-from" title={item.sender_email}>
+                From <strong>{item.sender_name}</strong> · {item.sender_email}
+              </p>
+              <div className="received-tags">
+                <span className="meta-chip">{formatFileSize(item.size)}</span>
+                <span className="meta-chip">Shared {formatDate(item.shared_at)}</span>
+                <span className={`meta-chip ${isExpired ? 'chip-danger' : ''}`}>
+                  {isExpired ? 'Expired' : `Expires ${formatDate(item.expires_at)}`}
+                </span>
+                <span className="meta-chip">
+                  {item.remaining_downloads > 0
+                    ? `${item.remaining_downloads} of ${item.max_downloads} downloads left`
+                    : 'No downloads left'}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary btn-sm received-download"
+              onClick={() => onDownload(item)}
+              disabled={!isAvailable || isCurrentlyDownloading}
+              title={
+                !isAvailable
+                  ? 'Download quota reached or share expired'
+                  : 'Download secured document'
+              }
+            >
+              {isCurrentlyDownloading ? (
+                <>
+                  <span className="btn-spinner" />
+                  <span>Downloading...</span>
+                </>
+              ) : (
+                <>
+                  <DownloadIcon size={14} />
+                  <span>Download</span>
+                </>
+              )}
+            </button>
+          </article>
+        );
+      })}
     </div>
   );
 }

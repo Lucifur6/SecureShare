@@ -6,8 +6,6 @@ import {
   FileImageIcon,
   FilePdfIcon,
   ShareIcon,
-  ShieldAlertIcon,
-  ShieldCheckIcon,
   TrashIcon,
 } from './Icons.tsx';
 
@@ -64,41 +62,49 @@ function renderScanStatusBadge(scanStatus?: ScanStatus | string) {
   switch (statusUpper) {
     case 'CLEAN':
       return (
-        <span className="badge badge-clean" title="Passed ClamAV heuristic & malware inspection">
-          <ShieldCheckIcon size={14} />
+        <span className="status status-clean" title="Passed malware inspection">
+          <span className="status-dot" />
           <span>Clean</span>
         </span>
       );
     case 'PENDING':
       return (
-        <span className="badge badge-pending" title="Malware scan in progress">
-          <span className="badge-pulse" />
-          <span>Scanning...</span>
+        <span className="status status-pending" title="Malware scan in progress">
+          <span className="status-dot" />
+          <span>Scanning</span>
         </span>
       );
     case 'INFECTED':
       return (
-        <span className="badge badge-infected" title="Threat detected: File blocked by quarantine">
-          <ShieldAlertIcon size={14} />
+        <span className="status status-danger" title="Threat detected: file blocked by quarantine">
+          <span className="status-dot" />
           <span>Blocked</span>
         </span>
       );
     case 'ERROR':
       return (
-        <span className="badge badge-error" title="Antivirus scan engine failed">
-          <ShieldAlertIcon size={14} />
-          <span>Scan Failed</span>
+        <span className="status status-danger" title="Antivirus scan engine failed">
+          <span className="status-dot" />
+          <span>Scan failed</span>
         </span>
       );
     default:
-      // Default fallback for verified uploaded files
       return (
-        <span className="badge badge-clean" title="Verified secure in cloud storage">
-          <ShieldCheckIcon size={14} />
+        <span className="status status-clean" title="Verified secure in cloud storage">
+          <span className="status-dot" />
           <span>Clean</span>
         </span>
       );
   }
+}
+
+function getFileType(contentType: string, fileName: string): string {
+  const lowerName = fileName.toLowerCase();
+  if (contentType.includes('pdf') || lowerName.endsWith('.pdf')) return 'PDF';
+  if (contentType.includes('png') || lowerName.endsWith('.png')) return 'PNG';
+  if (contentType.includes('jpeg') || lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) return 'JPG';
+  if (lowerName.endsWith('.docx')) return 'DOCX';
+  return contentType.split('/')[1]?.toUpperCase() || 'FILE';
 }
 
 export function FileTable({
@@ -138,10 +144,10 @@ export function FileTable({
         <thead>
           <tr>
             <th>Document</th>
-            <th>Type</th>
-            <th>Size</th>
-            <th>Uploaded</th>
-            <th>Scan Status</th>
+            <th className="cell-type">Type</th>
+            <th className="cell-size">Size</th>
+            <th className="cell-date">Uploaded</th>
+            <th>Scan status</th>
             <th className="text-right">Actions</th>
           </tr>
         </thead>
@@ -169,7 +175,7 @@ export function FileTable({
                   </div>
                 </td>
                 <td className="cell-type">
-                  <span className="type-pill">{file.content_type.split('/')[1] || file.content_type}</span>
+                  <span className="type-pill">{getFileType(file.content_type, file.original_name)}</span>
                 </td>
                 <td className="cell-size">{formatFileSize(file.size)}</td>
                 <td className="cell-date">{formatDate(file.upload_time)}</td>

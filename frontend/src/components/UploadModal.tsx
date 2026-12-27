@@ -182,7 +182,7 @@ export function UploadModal({ isOpen, onClose, onSuccess }: UploadModalProps) {
               <UploadCloudIcon size={20} />
             </div>
             <h2 id="upload-modal-title" className="modal-title">
-              Upload Document
+              Upload document
             </h2>
           </div>
           <button
@@ -214,7 +214,7 @@ export function UploadModal({ isOpen, onClose, onSuccess }: UploadModalProps) {
           {isSuccess && (
             <div className="alert alert-success" role="status">
               <ShieldCheckIcon size={18} />
-              <span>Upload complete! Document scanned and encrypted.</span>
+              <span>Upload complete. Document scanned and protected.</span>
             </div>
           )}
 
@@ -305,7 +305,7 @@ export function UploadModal({ isOpen, onClose, onSuccess }: UploadModalProps) {
                   <span>Processing...</span>
                 </>
               ) : (
-                'Upload & Protect'
+                'Upload and protect'
               )}
             </button>
           </div>

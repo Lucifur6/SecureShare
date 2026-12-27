@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthContext, type AuthContextType, type AuthUser } from './AuthContext.ts';
+import { DEV_AUTH_BYPASS, DEV_BYPASS_SUSPENDED_KEY } from './authConfig.ts';
 import {
+  devLogin,
   getCurrentUser,
   getStoredAccessToken,
   loginUser,
@@ -8,8 +10,18 @@ import {
   registerUser,
   setStoredAccessToken,
 } from '../api/apiClient.ts';
+import type { TokenResponse } from '../types/index.ts';
 
 const REDIRECT_STORAGE_KEY = 'secureshare_intended_path';
+
+function isDevBypassActive(): boolean {
+  if (!DEV_AUTH_BYPASS) return false;
+  try {
+    return sessionStorage.getItem(DEV_BYPASS_SUSPENDED_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
 
 interface AuthProviderProps {
   children: React.ReactNode;
@@ -17,8 +29,11 @@ interface AuthProviderProps {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(getStoredAccessToken()));
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => Boolean(getStoredAccessToken()) || isDevBypassActive()
+  );
   const [error, setError] = useState<string | null>(null);
+  const devLoginPromiseRef = useRef<Promise<TokenResponse> | null>(null);
 
   const clearError = useCallback(() => {
     setError(null);
@@ -28,36 +43,62 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return getStoredAccessToken();
   }, []);
 
-  // Hydrate user profile on initial load if session token exists
+  // Hydrate user profile on initial load if a session token exists, or
+  // automatically sign in with the demo user in local dev bypass mode.
   useEffect(() => {
-    let mounted = true;
+    let cancelled = false;
     const token = getStoredAccessToken();
-    if (!token) {
+
+    const hydrateProfile = async () => {
+      const profile = await getCurrentUser();
+      if (cancelled) return;
+      setUser({
+        id: profile.id,
+        name: profile.name,
+        email: profile.email,
+        username: profile.username || profile.email,
+      });
+    };
+
+    if (token) {
+      hydrateProfile()
+        .catch(() => {
+          if (!cancelled) {
+            setStoredAccessToken(null);
+            setUser(null);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (!isDevBypassActive()) {
+      setIsLoading(false);
       return;
     }
 
-    getCurrentUser()
-      .then((profile) => {
-        if (mounted) {
-          setUser({
-            id: profile.id,
-            name: profile.name,
-            email: profile.email,
-            username: profile.username || profile.email,
-          });
-          setIsLoading(false);
-        }
-      })
+    if (!devLoginPromiseRef.current) {
+      devLoginPromiseRef.current = devLogin();
+    }
+
+    devLoginPromiseRef.current
+      .then(() => hydrateProfile())
       .catch(() => {
-        if (mounted) {
+        if (!cancelled) {
           setStoredAccessToken(null);
           setUser(null);
-          setIsLoading(false);
         }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
       });
 
     return () => {
-      mounted = false;
+      cancelled = true;
     };
   }, []);
 
@@ -68,6 +109,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       try {
         const tokenRes = await loginUser({ identifier, password });
         setStoredAccessToken(tokenRes.access_token);
+        sessionStorage.removeItem(DEV_BYPASS_SUSPENDED_KEY);
 
         // Fetch user profile
         const profile = await getCurrentUser();
@@ -121,6 +163,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setStoredAccessToken(null);
       setUser(null);
       sessionStorage.removeItem(REDIRECT_STORAGE_KEY);
+      // Let an explicit logout reach the login page even in dev auto-login mode.
+      try {
+        sessionStorage.setItem(DEV_BYPASS_SUSPENDED_KEY, '1');
+      } catch {
+        // Ignore storage errors
+      }
       setIsLoading(false);
       window.location.href = '/login';
     }
