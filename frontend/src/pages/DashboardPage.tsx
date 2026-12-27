@@ -12,13 +12,11 @@ import {
 import { useAuth } from '../auth/useAuth.ts';
 import { FileTable } from '../components/FileTable.tsx';
 import {
-  FileIcon,
+  CloseIcon,
   RefreshIcon,
-  ShareIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
   UploadCloudIcon,
-  UsersIcon,
 } from '../components/Icons.tsx';
 import { Navbar } from '../components/Navbar.tsx';
 import { ShareModal } from '../components/ShareModal.tsx';
@@ -101,6 +99,7 @@ export function DashboardPage() {
   }, []);
 
   const refreshAll = useCallback(async () => {
+    setActionNotice(null);
     await Promise.all([fetchFiles(), fetchOutgoingShares(), fetchSharedDocs()]);
   }, [fetchFiles, fetchOutgoingShares, fetchSharedDocs]);
 
@@ -141,14 +140,12 @@ export function DashboardPage() {
       const details = await getFileDetails(file.id);
       await triggerFileDownload(details.download_url, details.original_name);
       setActionNotice({ type: 'success', message: `Downloaded ${file.original_name}` });
-      setTimeout(() => setActionNotice(null), 3000);
     } catch (err: unknown) {
       const errorObj = err as Error;
       setActionNotice({
         type: 'error',
         message: errorObj.message || `Failed to download ${file.original_name}`,
       });
-      setTimeout(() => setActionNotice(null), 5000);
     }
   };
 
@@ -165,7 +162,6 @@ export function DashboardPage() {
         type: 'success',
         message: `Successfully downloaded ${res.file_name}`,
       });
-      setTimeout(() => setActionNotice(null), 4000);
       fetchSharedDocs();
     } catch (err: unknown) {
       const errorObj = err as Error;
@@ -173,7 +169,6 @@ export function DashboardPage() {
         type: 'error',
         message: errorObj.message || `Failed to download ${item.file_name}`,
       });
-      setTimeout(() => setActionNotice(null), 5000);
     } finally {
       setDownloadingShareId(null);
     }
@@ -199,7 +194,6 @@ export function DashboardPage() {
         type: 'success',
         message: `Successfully revoked access for ${share.recipient_email}. They can no longer download or view the document.`,
       });
-      setTimeout(() => setActionNotice(null), 4000);
       fetchOutgoingShares();
     } catch (err: unknown) {
       const errorObj = err as Error;
@@ -207,7 +201,6 @@ export function DashboardPage() {
         type: 'error',
         message: errorObj.message || `Failed to revoke access for ${share.recipient_email}`,
       });
-      setTimeout(() => setActionNotice(null), 5000);
     } finally {
       setRevokingShareId(null);
     }
@@ -222,7 +215,6 @@ export function DashboardPage() {
     try {
       await deleteFile(file.id);
       setActionNotice({ type: 'success', message: `Permanently deleted ${file.original_name}` });
-      setTimeout(() => setActionNotice(null), 3000);
       fetchFiles();
     } catch (err: unknown) {
       const errorObj = err as Error;
@@ -230,13 +222,20 @@ export function DashboardPage() {
         type: 'error',
         message: errorObj.message || `Failed to delete ${file.original_name}`,
       });
-      setTimeout(() => setActionNotice(null), 5000);
     }
   };
 
   // Compute total bytes for quick stats
   const totalBytes = files.reduce((acc, f) => acc + (f.size || 0), 0);
-  const totalMB = (totalBytes / (1024 * 1024)).toFixed(1);
+  const useKilobytes = totalBytes > 0 && totalBytes < 1024 * 1024;
+  const totalSizeLabel = totalBytes === 0
+    ? '0.0'
+    : (useKilobytes ? totalBytes / 1024 : totalBytes / (1024 * 1024)).toFixed(1);
+  const totalSizeUnit = useKilobytes ? 'KB' : 'MB';
+  const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+  const storagePercent = totalBytes > 0
+    ? Math.min(100, (totalBytes / MAX_UPLOAD_BYTES) * 100)
+    : 0;
 
   return (
     <div className="dashboard-layout">
@@ -244,10 +243,9 @@ export function DashboardPage() {
 
       <main className="dashboard-main">
         <div className="dashboard-container">
-          {/* Header Banner */}
           <div className="dashboard-header">
             <div>
-              <h1 className="dashboard-title">Document Security Center</h1>
+              <h1 className="dashboard-title">Document security center</h1>
               <p className="dashboard-subtitle">
                 Welcome, <strong>{user?.name}</strong>. Manage your encrypted documents and access
                 grants with zero-trust local verification.
@@ -271,56 +269,48 @@ export function DashboardPage() {
                 className="btn btn-primary"
                 onClick={() => setIsUploadOpen(true)}
               >
-                <UploadCloudIcon size={18} />
-                <span>Upload Document</span>
+                <UploadCloudIcon size={17} />
+                <span>Upload document</span>
               </button>
             </div>
           </div>
 
-          {/* Quick Stats Grid */}
-          <div className="stats-grid">
-            <div className="stat-card">
-              <div className="stat-icon-wrap stat-icon-blue">
-                <FileIcon size={20} />
-              </div>
-              <div className="stat-info">
-                <span className="stat-label">My Documents</span>
-                <span className="stat-val">{totalFiles}</span>
-              </div>
+          <section className="stats-strip" aria-label="Document summary">
+            <div className="stat-cell">
+              <span className="stat-label">My documents</span>
+              <span className="stat-value">{totalFiles}</span>
+              <span className="stat-caption">Files stored securely</span>
             </div>
-
-            <div className="stat-card">
-              <div className="stat-icon-wrap stat-icon-indigo">
-                <ShareIcon size={20} />
-              </div>
-              <div className="stat-info">
-                <span className="stat-label">Shared by Me</span>
-                <span className="stat-val">{totalOutgoingShares}</span>
-              </div>
+            <div className="stat-cell">
+              <span className="stat-label">Shared by me</span>
+              <span className="stat-value">{totalOutgoingShares}</span>
+              <span className="stat-caption">Access grants created</span>
             </div>
-
-            <div className="stat-card">
-              <div className="stat-icon-wrap stat-icon-emerald">
-                <UsersIcon size={20} />
-              </div>
-              <div className="stat-info">
-                <span className="stat-label">Shared With Me</span>
-                <span className="stat-val">{totalShared}</span>
-              </div>
+            <div className="stat-cell">
+              <span className="stat-label">Shared with me</span>
+              <span className="stat-value">{totalShared}</span>
+              <span className="stat-caption">Documents received</span>
             </div>
-
-            <div className="stat-card">
-              <div className="stat-icon-wrap stat-icon-indigo">
-                <UploadCloudIcon size={20} />
+            <div className="stat-cell stat-cell-storage">
+              <span className="stat-label">Storage used</span>
+              <span className="stat-value">
+                {totalSizeLabel}
+                <span className="stat-unit">{totalSizeUnit}</span>
+              </span>
+              <div
+                className="usage-meter"
+                role="progressbar"
+                aria-label="Storage used relative to the 25 MB single-file limit"
+                aria-valuemin={0}
+                aria-valuemax={MAX_UPLOAD_BYTES}
+                aria-valuenow={totalBytes}
+              >
+                <div className="usage-meter-fill" style={{ width: `${storagePercent}%` }} />
               </div>
-              <div className="stat-info">
-                <span className="stat-label">Storage Used</span>
-                <span className="stat-val">{totalMB} MB</span>
-              </div>
+              <span className="stat-caption">25 MB per-file limit</span>
             </div>
-          </div>
+          </section>
 
-          {/* Action Notification */}
           {actionNotice && (
             <div
               className={`alert ${actionNotice.type === 'success' ? 'alert-success' : 'alert-error'}`}
@@ -332,10 +322,17 @@ export function DashboardPage() {
                 <ShieldAlertIcon size={18} />
               )}
               <span>{actionNotice.message}</span>
+              <button
+                type="button"
+                className="notice-dismiss"
+                onClick={() => setActionNotice(null)}
+                aria-label="Dismiss notification"
+              >
+                <CloseIcon size={16} />
+              </button>
             </div>
           )}
 
-          {/* Error State with Retry */}
           {error && (
             <div className="alert alert-error" role="alert">
               <ShieldAlertIcon size={20} />
@@ -352,61 +349,65 @@ export function DashboardPage() {
             </div>
           )}
 
-          {/* My Uploaded Files Management Table */}
-          <div className="table-card">
-            <div className="table-card-header">
-              <h2 className="table-card-title">My Encrypted Documents</h2>
-              <span className="table-count-badge">{totalFiles} items</span>
+          <div className="dashboard-workspace">
+            <div className="dashboard-column-left">
+              <section className="table-card file-log-panel">
+                <div className="table-card-header">
+                  <div>
+                    <h2 className="table-card-title">My encrypted documents</h2>
+                    <p className="panel-desc">Upload, share, download or delete your documents.</p>
+                  </div>
+                  <span className="table-count-badge">{totalFiles} {totalFiles === 1 ? 'item' : 'items'}</span>
+                </div>
+
+                <FileTable
+                  files={files}
+                  isLoading={isLoading}
+                  onShare={(file) => setShareTargetFile(file)}
+                  onDownload={handleDownload}
+                  onDelete={handleDelete}
+                />
+              </section>
+
+              <section className="table-card shared-with-me-panel">
+                <div className="table-card-header">
+                  <div>
+                    <h2 className="table-card-title">Shared with me</h2>
+                    <p className="panel-desc">
+                      Documents shared with your account by other users.
+                    </p>
+                  </div>
+                  <span className="table-count-badge">{totalShared} shared</span>
+                </div>
+
+                <SharedWithMeTable
+                  items={sharedDocs}
+                  isLoading={isSharedLoading}
+                  onDownload={handleSharedDownload}
+                  downloadingId={downloadingShareId}
+                />
+              </section>
             </div>
 
-            <FileTable
-              files={files}
-              isLoading={isLoading}
-              onShare={(file) => setShareTargetFile(file)}
-              onDownload={handleDownload}
-              onDelete={handleDelete}
-            />
-          </div>
-
-          {/* Shared by Me Section (Outgoing Access Grants with Revocation) */}
-          <div className="table-card" style={{ marginTop: '2rem' }}>
-            <div className="table-card-header">
-              <div>
-                <h2 className="table-card-title">Shared by Me</h2>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-                  Manage access permissions for documents you have shared. Revoke a recipient's access at any time without deleting your original file.
-                </p>
+            <aside className="table-card share-ledger-panel">
+              <div className="table-card-header">
+                <div>
+                  <h2 className="table-card-title">Shared by me</h2>
+                  <p className="panel-desc">
+                    Revoke a recipient's access at any time without deleting the file.
+                  </p>
+                </div>
+                <span className="table-count-badge">{totalOutgoingShares} {totalOutgoingShares === 1 ? 'grant' : 'grants'}</span>
               </div>
-              <span className="table-count-badge">{totalOutgoingShares} grants</span>
-            </div>
 
-            <SharedByMeTable
-              shares={outgoingShares}
-              files={files}
-              isLoading={isSharesLoading}
-              onRevoke={handleRevokeShare}
-              revokingId={revokingShareId}
-            />
-          </div>
-
-          {/* Shared With Me Section */}
-          <div className="table-card" style={{ marginTop: '2rem' }}>
-            <div className="table-card-header">
-              <div>
-                <h2 className="table-card-title">Shared With Me</h2>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-                  Documents securely shared with your account by other users. Download directly without opening an external email link.
-                </p>
-              </div>
-              <span className="table-count-badge">{totalShared} shared</span>
-            </div>
-
-            <SharedWithMeTable
-              items={sharedDocs}
-              isLoading={isSharedLoading}
-              onDownload={handleSharedDownload}
-              downloadingId={downloadingShareId}
-            />
+              <SharedByMeTable
+                shares={outgoingShares}
+                files={files}
+                isLoading={isSharesLoading}
+                onRevoke={handleRevokeShare}
+                revokingId={revokingShareId}
+              />
+            </aside>
           </div>
         </div>
       </main>

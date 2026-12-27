@@ -1,0 +1,385 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-24T03:12:41Z",
+  "title": "Design System: SecureShare",
+  "extensions": {
+    "colorMeta": {
+      "page": {
+        "role": "neutral",
+        "displayName": "Control Room Ground",
+        "canonical": "#101310",
+        "tonalRamp": [
+          "#0A0C0A",
+          "#101310",
+          "#171C17",
+          "#1F251E",
+          "#2A322A",
+          "#3A4338",
+          "#566052",
+          "#8A9486"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Instrument Surface",
+        "canonical": "#191D19",
+        "tonalRamp": [
+          "#111411",
+          "#191D19",
+          "#20261F",
+          "#273026",
+          "#313B30",
+          "#404D3F",
+          "#586755",
+          "#8C9988"
+        ]
+      },
+      "surface-2": {
+        "role": "neutral",
+        "displayName": "Raised Surface",
+        "canonical": "#222821",
+        "tonalRamp": [
+          "#141814",
+          "#1B201B",
+          "#222821",
+          "#2A3229",
+          "#333E32",
+          "#425041",
+          "#5B6C59",
+          "#91A08D"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Paper Ink",
+        "canonical": "#F0F0E8",
+        "tonalRamp": [
+          "#B9BDB3",
+          "#C9CDC3",
+          "#D9DCD2",
+          "#E6E8DF",
+          "#F0F0E8",
+          "#F6F6F0",
+          "#FBFBF8",
+          "#FFFFFF"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Field Note Gray",
+        "canonical": "#A3AA9F",
+        "tonalRamp": [
+          "#5D635A",
+          "#6E756B",
+          "#80887D",
+          "#91998E",
+          "#A3AA9F",
+          "#B6BCB2",
+          "#C9CEC5",
+          "#DCE0D8"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Rule Line",
+        "canonical": "#30372F",
+        "tonalRamp": [
+          "#222721",
+          "#292F28",
+          "#30372F",
+          "#3C443A",
+          "#4A5348",
+          "#5C6759",
+          "#74806F",
+          "#98A393"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Sage Signal",
+        "canonical": "#B6C68A",
+        "tonalRamp": [
+          "#3E4729",
+          "#556038",
+          "#6E7B49",
+          "#8A975F",
+          "#A2B078",
+          "#B6C68A",
+          "#C9D6A4",
+          "#DEE6C5"
+        ]
+      },
+      "success": {
+        "role": "positive",
+        "displayName": "Verified Green",
+        "canonical": "#779D7C",
+        "tonalRamp": [
+          "#334836",
+          "#47634A",
+          "#5A7C5E",
+          "#6A8F6F",
+          "#779D7C",
+          "#90B094",
+          "#AAC4AD",
+          "#C8D9CA"
+        ]
+      },
+      "warning": {
+        "role": "warning",
+        "displayName": "Caution Amber",
+        "canonical": "#D1A45F",
+        "tonalRamp": [
+          "#6B522A",
+          "#8A6A35",
+          "#A98143",
+          "#BE9452",
+          "#D1A45F",
+          "#DAB47C",
+          "#E5C99D",
+          "#F0DEC2"
+        ]
+      },
+      "danger": {
+        "role": "critical",
+        "displayName": "Rejected Red",
+        "canonical": "#C87979",
+        "tonalRamp": [
+          "#754343",
+          "#8F5252",
+          "#A86161",
+          "#BA6E6E",
+          "#C87979",
+          "#D59494",
+          "#E2B1B1",
+          "#EED0D0"
+        ]
+      },
+      "light-page": {
+        "role": "neutral",
+        "displayName": "Paper Ground",
+        "canonical": "#F4F5F1",
+        "tonalRamp": [
+          "#171A16",
+          "#2B302A",
+          "#454B43",
+          "#636A60",
+          "#858D81",
+          "#AEB5AA",
+          "#D7DBD2",
+          "#F4F5F1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Login hero statement only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Dashboard page title."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Panel titles and login form headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Modal titles, empty-state titles, grant filenames."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Descriptions, table content, form values."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Form labels, table headers, stat labels, statuses."
+      },
+      "mono": {
+        "displayName": "Technical Mono",
+        "purpose": "Hashes, token prefixes, counts, stamps, technical metadata."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-sm",
+        "value": "0 1px 2px rgba(0,0,0,.18)",
+        "purpose": "Rarely used control lift; borders carry structure instead."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 16px 40px rgba(0,0,0,.24)",
+        "purpose": "Overlay panels."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 28px 72px rgba(0,0,0,.34)",
+        "purpose": "Modal dialogs on dark ground."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-swap",
+        "value": "140ms ease",
+        "purpose": "Hover, focus, and state colour/border swaps."
+      },
+      {
+        "name": "panel-enter",
+        "value": "200ms ease",
+        "purpose": "Modal overlay fade and dialog settle."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "workspace-single",
+        "value": "1120px"
+      },
+      {
+        "name": "login-stack",
+        "value": "960px"
+      },
+      {
+        "name": "stats-2col",
+        "value": "960px"
+      },
+      {
+        "name": "table-collapse-cols",
+        "value": "900px"
+      },
+      {
+        "name": "nav-compact",
+        "value": "720px"
+      },
+      {
+        "name": "mobile-compact",
+        "value": "520px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Filled sage action reserved for the single primary task in a view.",
+      "html": "<button class=\"ds-btn-primary\">Upload document</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:36px; padding:0 14px; border:1px solid #B6C68A; border-radius:3px; background:#B6C68A; color:#101310; font:500 13px 'IBM Plex Sans',sans-serif; transition:background-color 140ms ease, border-color 140ms ease, transform 140ms ease; } .ds-btn-primary:hover { background:#C6D39D; border-color:#C6D39D; } .ds-btn-primary:active { transform:translateY(1px); } .ds-btn-primary:focus-visible { outline:2px solid #B6C68A; outline-offset:2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Transparent bordered action for supporting tasks.",
+      "html": "<button class=\"ds-btn-secondary\">Refresh</button>",
+      "css": ".ds-btn-secondary { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:36px; padding:0 14px; border:1px solid #30372F; border-radius:3px; background:transparent; color:#F0F0E8; font:500 13px 'IBM Plex Sans',sans-serif; transition:background-color 140ms ease, border-color 140ms ease; } .ds-btn-secondary:hover { background:#222821; border-color:#3C443A; } .ds-btn-secondary:focus-visible { outline:2px solid #B6C68A; outline-offset:2px; }"
+    },
+    {
+      "name": "Tertiary Button",
+      "kind": "button",
+      "refersTo": "button-tertiary",
+      "description": "Borderless muted action for low-stakes navigation such as sign out.",
+      "html": "<button class=\"ds-btn-tertiary\">Sign out</button>",
+      "css": ".ds-btn-tertiary { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:32px; padding:0 8px; border:0; border-radius:3px; background:transparent; color:#A3AA9F; font:500 13px 'IBM Plex Sans',sans-serif; transition:background-color 140ms ease, color 140ms ease; } .ds-btn-tertiary:hover { background:#222821; color:#F0F0E8; } .ds-btn-tertiary:focus-visible { outline:2px solid #B6C68A; outline-offset:2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Outlined semantic-red action used only for revoke and destructive confirmation.",
+      "html": "<button class=\"ds-btn-danger\">Revoke access</button>",
+      "css": ".ds-btn-danger { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:30px; padding:0 10px; border:1px solid #C87979; border-radius:3px; background:transparent; color:#C87979; font:500 12px 'IBM Plex Sans',sans-serif; transition:background-color 140ms ease; } .ds-btn-danger:hover { background:rgba(200,121,121,.10); } .ds-btn-danger:focus-visible { outline:2px solid #C87979; outline-offset:2px; }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Dark recessed field with 1px rule border and sage focus ring.",
+      "html": "<input class=\"ds-input\" placeholder=\"colleague@organization.com\" />",
+      "css": ".ds-input { width:100%; height:40px; padding:0 12px; border:1px solid #30372F; border-radius:3px; background:#141814; color:#F0F0E8; font:400 13px 'IBM Plex Sans',sans-serif; } .ds-input::placeholder { color:#737B70; opacity:1; } .ds-input:focus { outline:none; border-color:#B6C68A; box-shadow:0 0 0 3px rgba(182,198,138,.14); }"
+    },
+    {
+      "name": "Status Indicator",
+      "kind": "chip",
+      "refersTo": "status",
+      "description": "Dot plus label status; no filled badges or pill backgrounds.",
+      "html": "<span class=\"ds-status\"><i></i>Clean</span>",
+      "css": ".ds-status { display:inline-flex; align-items:center; gap:7px; font:500 11.5px 'IBM Plex Sans',sans-serif; color:#A3AA9F; white-space:nowrap; } .ds-status i { width:6px; height:6px; border-radius:50%; background:#779D7C; } .ds-status.warning i { background:#D1A45F; } .ds-status.danger i { background:#C87979; }"
+    },
+    {
+      "name": "Section Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat ruled section; no card shell, radius, or resting shadow.",
+      "html": "<section class=\"ds-panel\"><header><h2>My encrypted documents</h2><span>3 items</span></header><p>Upload, share, download or delete your documents.</p><div class=\"ds-body\">Panel content</div></section>",
+      "css": ".ds-panel { border-top:1px solid #30372F; padding-top:20px; background:transparent; } .ds-panel header { display:flex; align-items:baseline; justify-content:space-between; gap:12px; } .ds-panel h2 { margin:0; font:600 16px 'Manrope',sans-serif; letter-spacing:-.02em; color:#F0F0E8; } .ds-panel header span { font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:#737B70; } .ds-panel p { margin:6px 0 14px; font:400 12px 'IBM Plex Sans',sans-serif; color:#A3AA9F; } .ds-body { padding-top:14px; border-top:1px solid #30372F; color:#A3AA9F; font:400 12px 'IBM Plex Sans',sans-serif; }"
+    },
+    {
+      "name": "Share Ledger Row",
+      "kind": "custom",
+      "refersTo": "grant-row",
+      "description": "Flat access-grant row with prefix, recipient route, quota meter, and outlined revoke action.",
+      "html": "<article class=\"ds-grant\"><div class=\"ds-grant-top\"><strong>demo_threat.pdf</strong><span class=\"ds-status\"><i></i>Active</span></div><div class=\"ds-prefix\">Prefix: R6hMHPlW***</div><div class=\"ds-route\">evaluator@example.com</div><div class=\"ds-grant-label\"><span>Expires Dec 25, 2026, 03:20 PM</span><span>0 / 3 used</span></div><div class=\"ds-meter\"><i style=\"width:0%\"></i></div><div class=\"ds-grant-foot\"><span>Shared Dec 23, 2026, 03:20 PM</span><button class=\"ds-revoke\">Revoke access</button></div></article>",
+      "css": ".ds-grant { padding:14px 0; border-bottom:1px solid #30372F; background:transparent; } .ds-grant-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; } .ds-grant-top strong { font:600 13px 'Manrope',sans-serif; color:#F0F0E8; } .ds-status { display:inline-flex; align-items:center; gap:7px; font:500 11.5px 'IBM Plex Sans',sans-serif; color:#A3AA9F; } .ds-status i { width:6px; height:6px; border-radius:50%; background:#779D7C; } .ds-prefix { margin-top:3px; font:400 10.5px 'IBM Plex Mono',monospace; color:#737B70; } .ds-route { margin-top:10px; font:400 11.5px 'IBM Plex Sans',sans-serif; color:#A3AA9F; } .ds-route:before { content:'→ '; color:#737B70; } .ds-grant-label { display:flex; justify-content:space-between; margin-top:9px; margin-bottom:5px; font:400 10.5px 'IBM Plex Mono',monospace; color:#737B70; } .ds-meter { height:4px; background:#222821; } .ds-meter i { display:block; height:100%; background:#B6C68A; } .ds-grant-foot { display:flex; justify-content:space-between; align-items:center; margin-top:10px; font:400 10.5px 'IBM Plex Mono',monospace; color:#737B70; } .ds-revoke { height:28px; padding:0 10px; border:1px solid #C87979; border-radius:3px; background:transparent; color:#C87979; font:500 12px 'IBM Plex Sans',sans-serif; }"
+    },
+    {
+      "name": "Theme Toggle",
+      "kind": "custom",
+      "refersTo": "theme-toggle",
+      "description": "Compact rectangular outlined button with sun/moon icon and text label; the only pill-shaped control.",
+      "html": "<button class=\"ds-toggle\"><span>Light</span></button>",
+      "css": ".ds-toggle { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:32px; padding:0 10px; border:1px solid #30372F; border-radius:3px; background:transparent; color:#A3AA9F; font:500 12px 'IBM Plex Sans',sans-serif; } .ds-toggle:hover { color:#F0F0E8; border-color:#3C443A; background:#222821; }"
+    },
+    {
+      "name": "Modal Dialog",
+      "kind": "custom",
+      "refersTo": "modal",
+      "description": "Surface dialog with ruled header, small bordered icon square, and right-aligned footer actions.",
+      "html": "<div class=\"ds-modal\"><header><span class=\"ds-modal-mark\"></span><div><h2>Share document</h2><p>Create a secure, recipient-bound link.</p></div></header><div class=\"ds-modal-body\">Dialog content</div><footer><button class=\"ds-cancel\">Cancel</button><button class=\"ds-confirm\">Generate share link</button></footer></div>",
+      "css": ".ds-modal { width:520px; max-width:100%; background:#191D19; border:1px solid #30372F; border-radius:6px; box-shadow:0 28px 72px rgba(0,0,0,.34); color:#F0F0E8; font-family:'IBM Plex Sans',sans-serif; } .ds-modal header { display:flex; gap:12px; align-items:center; padding:16px 20px; border-bottom:1px solid #30372F; } .ds-modal-mark { width:32px; height:32px; border:1px solid #30372F; border-radius:3px; } .ds-modal h2 { margin:0; font:600 14px 'Manrope',sans-serif; } .ds-modal p { margin:2px 0 0; font-size:11.5px; color:#A3AA9F; } .ds-modal-body { padding:20px; font-size:12.5px; color:#A3AA9F; } .ds-modal footer { display:flex; justify-content:flex-end; gap:8px; padding:14px 20px; border-top:1px solid #30372F; } .ds-cancel, .ds-confirm { height:36px; padding:0 14px; border-radius:3px; font:500 13px 'IBM Plex Sans',sans-serif; } .ds-cancel { border:1px solid #30372F; background:transparent; color:#F0F0E8; } .ds-confirm { border:1px solid #B6C68A; background:#B6C68A; color:#101310; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Document control room",
+    "overview": "SecureShare is an editorial, industrial-grade security workspace: a dark green-black ground with one sage accent, paper-white text, 1px structural rules, and no floating card shells. Sections are flat registers separated by borders; statistics form a ruled four-cell strip; the login page is a split editorial composition with a protocol table. Manrope carries headings, IBM Plex Sans carries interface copy, and IBM Plex Mono is reserved for hashes, prefixes, quotas, and technical stamps. Light theme is a separately derived paper palette.",
+    "keyCharacteristics": [
+      "Dark default ground #101310, surface #191D19, secondary surface #222821, text #F0F0E8, muted #A3AA9F, border #30372F",
+      "Single sage accent #B6C68A for primary actions, active tab rule, focus, and logo marks; semantics #779D7C / #D1A45F / #C87979 only for state",
+      "Manrope 600 headings, IBM Plex Sans body/UI, IBM Plex Mono for hashes, prefixes, IDs and metadata only",
+      "Radii 2-8px; squared buttons, inputs, tabs, panels; only toggle track, progress bars and status dots are fully round",
+      "Flat ruled composition: borders, surface steps and whitespace replace resting shadows",
+      "Light theme re-derived for paper (#F4F5F1, #FFFFFF, #171A16) rather than inverted; both persist via secureshare_theme"
+    ],
+    "rules": [
+      {
+        "name": "The One Accent Rule",
+        "body": "The sage accent is reserved for the single primary action per view, the active tab rule, logo marks, and emphasis lines. Never tint a section background or stat cell with it.",
+        "section": "colors"
+      },
+      {
+        "name": "The State-Only Semantics Rule",
+        "body": "Green, amber and red appear only as dots, labels, alert borders or the outlined revoke button. Revoked grants are de-emphasised with muted text and strikethrough instead of loud colour fills.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do default to dark theme and keep the light theme as a fully re-derived token set, toggled from the navbar and login header.",
+      "Do use Manrope for headings, IBM Plex Sans for all UI copy, and IBM Plex Mono only for hashes, prefixes, counts and stamps.",
+      "Do separate sections with 1px rules and whitespace; keep panels transparent.",
+      "Do reserve the accent for the single primary action per view and use semantic colours only for state.",
+      "Do derive storage, expiry, quota, counts and status from live API data.",
+      "Do keep icon sizes consistent from the single Icons.tsx set and preserve focus, loading, empty, error and confirmation states."
+    ],
+    "donts": [
+      "Don't add gradients, glassmorphism, neon, glows, coloured text gradients or decorative blobs.",
+      "Don't use pill buttons, pill tabs, 20px+ card radii or shadowed floating cards.",
+      "Don't use monospace for headings or sentences, or apply uppercase transforms to labels.",
+      "Don't hide row actions on mobile or let the table overflow horizontally; collapse secondary columns instead.",
+      "Don't show placeholder, invented or fabricated counts, quotas, users or files."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "e95ef9bb84711c5305487b8db305e045c940774b1ebfa052d8eed275cce00071"
+  }
+}

@@ -14,6 +14,7 @@ os.environ["ENVIRONMENT"] = "test"
 os.environ["SECRET_KEY"] = "super-secret-test-key-32-chars-long-minimum-jwt!"
 os.environ["AZURE_KEYVAULT_ENABLED"] = "false"
 os.environ["AZURE_STORAGE_USE_LOCAL_FALLBACK"] = "true"
+os.environ["DEV_AUTH_BYPASS"] = "false"
 
 from app.main import app
 from app.core.config import settings

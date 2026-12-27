@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.exceptions import (
     BadRequestException,
     ConflictException,
+    NotFoundException,
     UnauthorizedException
 )
 from app.core.security import (
@@ -212,6 +213,71 @@ def login(
         refresh_token=refresh_token,
         token_type="bearer",
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    )
+
+
+@router.post(
+    "/dev-login",
+    response_model=TokenResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Development-only passwordless login",
+    description=(
+        "Local UI development helper. Issues a real JWT for a demo user without a "
+        "password. Disabled unless DEV_AUTH_BYPASS=true and never available in production."
+    ),
+)
+def dev_login(request: Request, db: Session = Depends(get_db)):
+    ctx = _extract_request_context(request)
+    environment = (settings.ENVIRONMENT or "").lower()
+    if not settings.DEV_AUTH_BYPASS or environment in {"production", "prod"}:
+        raise NotFoundException("Not found.")
+
+    email = settings.DEV_AUTH_EMAIL.lower().strip()
+    user = crud.get_user_by_email(db, email)
+    if not user:
+        user = User(
+            name=settings.DEV_AUTH_NAME,
+            email=email,
+            password_hash=None,
+            auth_source="dev",
+            role="user",
+            is_active=True,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    elif not user.is_active:
+        raise UnauthorizedException("Account has been deactivated. Please contact support.")
+
+    access_token = create_access_token(
+        subject=user.id,
+        extra_claims={
+            "email": user.email,
+            "name": user.name,
+            "role": user.role,
+            "username": user.username,
+        },
+    )
+    refresh_token = create_refresh_token(subject=user.id)
+
+    crud.create_audit_log(
+        db,
+        action="LOGIN",
+        user_id=user.id,
+        username=user.email,
+        resource="auth/dev-login",
+        ip_address=ctx["ip_address"],
+        user_agent=ctx["user_agent"],
+        request_id=ctx["request_id"],
+        status="SUCCESS",
+        details=f"Development bypass login: {user.email}",
+    )
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        token_type="bearer",
+        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
 
 

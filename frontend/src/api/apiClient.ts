@@ -253,6 +253,18 @@ export async function loginUser(payload: LoginRequest): Promise<TokenResponse> {
 }
 
 /**
+ * Development-only passwordless login (backend refuses unless DEV_AUTH_BYPASS=true
+ * in a non-production environment).
+ */
+export async function devLogin(): Promise<TokenResponse> {
+  const response = await apiClient.post<TokenResponse>('/api/v1/auth/dev-login', {});
+  if (response.data.access_token) {
+    setStoredAccessToken(response.data.access_token);
+  }
+  return response.data;
+}
+
+/**
  * Register a new user account with email and password.
  */
 export async function registerUser(payload: RegisterRequest): Promise<UserResponse> {

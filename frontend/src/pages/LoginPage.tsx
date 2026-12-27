@@ -6,10 +6,9 @@ import {
   EyeOffIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
-  ShieldIcon,
-  UploadCloudIcon,
   UserIcon,
 } from '../components/Icons.tsx';
+import { ThemeToggle } from '../components/ThemeToggle.tsx';
 
 export function LoginPage() {
   const { isAuthenticated, login, register, isLoading, error, clearError } = useAuth();
@@ -91,79 +90,95 @@ export function LoginPage() {
 
   return (
     <div className="login-page">
-      <div className="login-container">
-        <div className="login-card">
-          <div className="login-header">
-            <div className="login-icon-badge">
-              <ShieldCheckIcon size={32} />
+      <div className="login-shell">
+        <section className="login-hero">
+          <div className="login-brand-row">
+            <div className="login-brand-mark" aria-hidden="true">
+              <ShieldCheckIcon size={20} />
             </div>
-            <h1 className="login-title">SecureShare</h1>
+            <div className="login-brand-copy">
+              <span className="login-brand-name">SecureShare</span>
+              <span className="login-brand-note">Document control</span>
+            </div>
+          </div>
+
+          <div className="login-hero-copy">
+            <h1 className="login-title">Share documents.<br />Keep control.</h1>
             <p className="login-subtitle">
-              Cloud-Native Secure Document Sharing & Identity Protection
+              Secure document sharing with recipient-bound access, expiry and revocation.
             </p>
           </div>
 
-          {/* Mode Switcher Tabs */}
-          <div
-            style={{
-              display: 'flex',
-              background: 'var(--bg-base)',
-              padding: '4px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-subtle)',
-              marginBottom: '1.5rem',
-            }}
-          >
+          <dl className="login-protocol">
+            <div className="login-protocol-row">
+              <dt>Inspection</dt>
+              <dd>Validated, malware scanned and fingerprinted before storage.</dd>
+              <span>SHA-256</span>
+            </div>
+            <div className="login-protocol-row">
+              <dt>Access</dt>
+              <dd>Recipient-bound grants with expiry and download limits.</dd>
+              <span>4 gates</span>
+            </div>
+            <div className="login-protocol-row">
+              <dt>Control</dt>
+              <dd>Revoke access at any time. Every change is audited.</dd>
+              <span>Revocable</span>
+            </div>
+          </dl>
+
+          <div className="login-hero-foot">
+            <span>SecureShare</span>
+            <span>Zero-trust document sharing</span>
+          </div>
+        </section>
+
+        <section className="login-card">
+          <div className="login-card-top">
+            <div className="login-card-head">
+              <h2>{mode === 'login' ? 'Sign in' : 'Create account'}</h2>
+              <p>
+                {mode === 'login'
+                  ? 'Access your secure document workspace.'
+                  : 'Register a local account to share protected documents.'}
+              </p>
+            </div>
+            <ThemeToggle />
+          </div>
+
+          <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              className={`auth-tab ${mode === 'login' ? 'auth-tab-active' : ''}`}
               onClick={() => handleTabSwitch('login')}
-              style={{
-                flex: 1,
-                padding: '0.5rem 1rem',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                background: mode === 'login' ? 'var(--primary)' : 'transparent',
-                color: mode === 'login' ? '#ffffff' : 'var(--text-secondary)',
-                fontWeight: 600,
-                fontSize: '0.875rem',
-                cursor: 'pointer',
-                transition: 'all var(--transition-fast)',
-              }}
             >
-              Sign In
+              Sign in
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'register'}
+              className={`auth-tab ${mode === 'register' ? 'auth-tab-active' : ''}`}
               onClick={() => handleTabSwitch('register')}
-              style={{
-                flex: 1,
-                padding: '0.5rem 1rem',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                background: mode === 'register' ? 'var(--primary)' : 'transparent',
-                color: mode === 'register' ? '#ffffff' : 'var(--text-secondary)',
-                fontWeight: 600,
-                fontSize: '0.875rem',
-                cursor: 'pointer',
-                transition: 'all var(--transition-fast)',
-              }}
             >
-              Create Account
+              Create account
             </button>
           </div>
 
           {(validationError || error) && (
             <div className="alert alert-error" role="alert">
-              <ShieldAlertIcon size={20} />
+              <ShieldAlertIcon size={18} />
               <span>{validationError || error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} style={{ textAlign: 'left', marginBottom: '1.75rem' }}>
+          <form onSubmit={handleSubmit} className="login-form">
             {mode === 'register' && (
               <div className="form-group">
                 <label className="form-label" htmlFor="user-name">
-                  Full Name
+                  Full name
                 </label>
                 <input
                   id="user-name"
@@ -181,7 +196,7 @@ export function LoginPage() {
             {mode === 'login' ? (
               <div className="form-group">
                 <label className="form-label" htmlFor="user-identifier">
-                  Email or Username
+                  Email or username
                 </label>
                 <input
                   id="user-identifier"
@@ -198,7 +213,7 @@ export function LoginPage() {
             ) : (
               <div className="form-group">
                 <label className="form-label" htmlFor="user-email">
-                  Email Address
+                  Email address
                 </label>
                 <input
                   id="user-email"
@@ -218,13 +233,12 @@ export function LoginPage() {
               <label className="form-label" htmlFor="user-password">
                 Password
               </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <div className="input-with-icon-wrap">
                 <input
                   id="user-password"
                   type={showPassword ? 'text' : 'password'}
-                  className="input"
-                  style={{ paddingRight: '2.5rem', width: '100%' }}
-                  placeholder="••••••••••••"
+                  className="input password-input"
+                  placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={isLoading}
@@ -233,85 +247,44 @@ export function LoginPage() {
                 />
                 <button
                   type="button"
+                  className="input-icon-btn"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   title={showPassword ? 'Hide password' : 'Show password'}
-                  style={{
-                    position: 'absolute',
-                    right: '0.75rem',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0.25rem',
-                    borderRadius: '4px',
-                  }}
                 >
-                  {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
+                  {showPassword ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
                 </button>
               </div>
               {mode === 'register' && (
-                <span className="form-hint" style={{ marginTop: '0.25rem', display: 'block' }}>
-                  Min 8 chars with uppercase, lowercase, digit, & special character (@$!%*?&#^_-).
+                <span className="form-hint">
+                  Minimum 8 characters with uppercase, lowercase, digit and special character (@$!%*?&amp;#^_-).
                 </span>
               )}
             </div>
 
             <button
               type="submit"
-              className="btn btn-primary"
-              style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem 1rem' }}
+              className="btn btn-primary auth-submit"
               disabled={isLoading}
             >
               {isLoading ? (
                 <>
                   <span className="btn-spinner" />
-                  <span>{mode === 'login' ? 'Authenticating...' : 'Creating Account...'}</span>
+                  <span>{mode === 'login' ? 'Signing in...' : 'Creating account...'}</span>
                 </>
               ) : (
                 <>
-                  <UserIcon size={18} />
-                  <span>{mode === 'login' ? 'Sign In to SecureShare' : 'Create Secure Account'}</span>
+                  <UserIcon size={16} />
+                  <span>{mode === 'login' ? 'Sign in' : 'Create account'}</span>
                 </>
               )}
             </button>
           </form>
 
-          <div className="security-pillars-grid">
-            <div className="pillar-item">
-              <ShieldIcon size={18} className="pillar-icon" />
-              <div>
-                <span className="pillar-title">Zero-Trust Cloud</span>
-                <p className="pillar-desc">
-                  Argon2id credential derivation & AES-256-GCM envelope encryption
-                </p>
-              </div>
-            </div>
-
-            <div className="pillar-item">
-              <UploadCloudIcon size={18} className="pillar-icon" />
-              <div>
-                <span className="pillar-title">Private Blob Storage</span>
-                <p className="pillar-desc">
-                  Short-lived SAS URLs with randomized UUID key segregation
-                </p>
-              </div>
-            </div>
-
-            <div className="pillar-item">
-              <ShieldCheckIcon size={18} className="pillar-icon" />
-              <div>
-                <span className="pillar-title">4-Gate Gatekeeper</span>
-                <p className="pillar-desc">
-                  Atomic quota decrement, time limit, and recipient-only verification
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+          <p className="login-card-foot">
+            Local session protected with Argon2id verification.
+          </p>
+        </section>
       </div>
     </div>
   );

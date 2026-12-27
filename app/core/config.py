@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     # that existing endpoints, tests and team-mates' flows keep working unchanged.
     AUTH_MODE: str = "local"
 
+    # Local UI-development only: allow passwordless login as a demo user.
+    # MUST stay false in production. The endpoint also refuses to run when
+    # ENVIRONMENT is "production"/"prod" regardless of this flag.
+    DEV_AUTH_BYPASS: bool = False
+    DEV_AUTH_EMAIL: str = "demo@example.com"
+    DEV_AUTH_NAME: str = "Demo User"
+
     # Microsoft Entra ID (OIDC) Configuration
     ENTRA_TENANT_ID: Optional[str] = None
     ENTRA_CLIENT_ID: Optional[str] = None  # API Application ID / audience
